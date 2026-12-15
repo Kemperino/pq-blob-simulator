@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ blob cost simulator</title>
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Post-quantum blob cost simulator</h1>
+    <p class="sub">What happens to Ethereum blob demand and the blob fee when L2 users move from ECDSA to leanSPHINCS signatures (EIP-8141 frame transactions, EIP-8288 aggregation).</p>
+  </div>
+  <div id="data-status" class="status"></div>
+</header>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel controls">
+    <h2>Scenario</h2>
+    <div class="grid">
+      <label>PQ share of user transactions, all chains <output id="share-out"></output>
+        <input type="range" id="share" min="0" max="100" step="0.5" value="10"></label>
+      <label>How L2s carry signatures
+        <select id="mode">
+          <option value="inline">Inline: each signature in the batch</option>
+          <option value="aggregated">Aggregated: EIP-8288 proof per batch</option>
+          <option value="cheapest">Cheapest per chain: inline or aggregated</option>
+        </select></label>
+      <label>Signature scheme <select id="scheme"></select></label>
+      <label>Blob capacity <select id="capacity"></select></label>
+      <label>Repeat signers in a batch <output id="repeat-out"></output>
+        <input type="range" id="repeat" min="0" max="100" step="1"></label>
+      <label>Demand elasticity <output id="elasticity-out"></output>
+        <input type="range" id="elasticity" min="0.1" max="3" step="0.05"></label>
+      <label class="agg">Aggregation interval <output id="interval-out"></output>
+        <input type="range" id="interval" min="12" max="600" step="12"></label>
+      <label class="agg">Proof size, KB (compressed) <input type="number" id="proof" min="50" max="1100" step="1"></label>
+      <label class="agg check"><input type="checkbox" id="shared"> One shared aggregator for all chains (speculative)</label>
+    </div>
+    <p class="hint" id="hint"></p>
+  </section>
+
+  <section class="charts">
+    <figure class="panel"><figcaption>Blob demand per block as PQ adoption grows</figcaption><canvas id="c-adoption"></canvas>
+      <p class="note">All chains at the same PQ share. Dashed lines are the target and max of the selected capacity.</p></figure>
+    <figure class="panel"><figcaption>Blob demand by chain in this scenario</figcaption><canvas id="c-chains"></canvas>
+      <p class="note">Solid: blobs today. Light: blobs PQ signatures or proofs add.</p></figure>
+    <figure class="panel"><figcaption>Blob fee over the first two hours</figcaption><canvas id="c-path"></canvas>
+      <p class="note">EIP-4844 fee update with the EIP-7918 floor, block by block, starting from today's fee.</p></figure>
+    <figure class="panel"><figcaption>Equilibrium blob fee vs PQ share, by elasticity</figcaption><canvas id="c-fee"></canvas>
+      <p class="note">Multiple of today's fee, log scale. Low elasticity means rollups keep posting as the fee rises.</p></figure>
+  </section>
+
+  <section class="panel">
+    <h2>Chains</h2>
+    <p class="note">Set a chain's own PQ share or mode to override the scenario. Chains with no Ethereum blobs use another data layer and add nothing.</p>
+    <div class="table-wrap"><table id="chains"></table></div>
+  </section>
+
+  <section class="panel two">
+    <div>
+      <h2>Model</h2>
+      <ul class="model">
+        <li><b>Inline:</b> each PQ transaction adds its signature, public key and the 32-byte key hash of its EIP-8141 proof frame, less the 67 compressed bytes of an ECDSA signature. Signatures do not compress, except that signatures of one key share part of their hypertree: on the lean-sphincs test vectors a repeated signer's signature compresses by 22%.</li>
+        <li><b>Aggregated:</b> transactions stay about ECDSA-sized, and each chain posts one aggregate proof (about 322 KB compressed in the OP Stack PoC) per interval.</li>
+        <li><b>Fee:</b> the blob fee rises 8.2% per full block at 14 / 21 until demand falls back to the target. The equilibrium is where demand, scaled by (fee ratio)<sup>−elasticity</sup>, equals the target. Demand above target at equilibrium is priced out.</li>
+        <li><b>Not in the model:</b> L1 PQ transactions (they pay calldata, not blob gas), L2 execution gas, and chains without public transaction counts.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Data</h2>
+      <ul id="sources" class="model"></ul>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
