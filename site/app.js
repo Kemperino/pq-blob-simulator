@@ -178,7 +178,7 @@ function renderTable(r) {
         ${inactive ? "" : `<span class="src">${c.mode}</span>`}</td>
       <td>${fmt(c.pqTxPerDay / 86400, 1)}</td><td>${inactive ? "–" : int(c.bytesPerPqTx)}</td><td>${fmt(c.addedBlobsPerBlock, 2)}</td></tr>`;
   });
-  rows.push(`<tr class="inactive"><td>Other submitters</td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="9"></td></tr>`);
+  rows.push(`<tr class="inactive"><td>Other submitters<div class="src">unlabeled, no PQ added</div></td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="9"></td></tr>`);
   $("chains").innerHTML = head + rows.join("");
 }
 

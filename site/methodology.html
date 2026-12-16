@@ -86,6 +86,7 @@
       <li><b>Frame format in L2 batches.</b> The measurement assumes L2s carry EIP-8141 proof frames as they are, without an L2-specific encoding.</li>
       <li><b>Who adopts.</b> Accounts adopt at random. Bots may adopt earlier or later than people. All signatures use the standard key profile (130,687 signatures per key); the automated profile, for high-volume signers, has the same signature size.</li>
       <li><b>Not modelled: the L1 link to the floor.</b> The blob fee cannot fall below the execution base fee ÷ 16 (EIP-7918), and today it sits at that floor. If PQ transactions on L1, each carrying about 6,900 bytes of calldata, raise the execution base fee, the blob fee floor rises in proportion: a doubled base fee doubles the floor, with no change in blob demand. How much L1 PQ adoption moves the base fee is outside this tool.</li>
+      <li><b>Coverage: 82% of blob demand is measured.</b> Over the last 10 days the eight decoded chains posted 81.9% of all Ethereum blobs, and Scroll, Linea and Starknet 0.3%. The remaining 17.7%, about 6,600 blobs a day, comes from about 40 submitters without a reliable label, some of which post state or proofs rather than signed transactions. They are kept as unchanged background with no PQ added, so the PQ demand on this page is a lower bound: if all of them carried signatures like the measured chains, PQ would add up to about a fifth more.</li>
       <li><b>Not modelled:</b> L2 execution gas, and rollups that move to other data layers.</li>
     </ul>
 
