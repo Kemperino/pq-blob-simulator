@@ -12,19 +12,22 @@ export const SLOTS_PER_DAY = 7200;
 // The measurements use the 160-bit parameters (6,772 B signature, 40 B key). Another scheme shifts the bytes a PQ
 // transaction adds by its size difference, since signature bytes do not compress.
 export const MEASURED_SCHEME = { sigBytes: 6772, pkBytes: 40 };
+// limits: signing requests per key for the standard and automated key profiles.
 export const SCHEMES = {
-  ls160: { label: "leanSPHINCS, 160-bit (repo, 14 Dec 2026)", sigBytes: 6772, pkBytes: 40 },
-  ls143: { label: "leanSPHINCS, 143-bit (EIP-8141 text, hegota-devnet-0)", sigBytes: 5646, pkBytes: 36 },
-  ls7740: { label: "leanSPHINCS, layered (EIP-8288 PoCs)", sigBytes: 7740, pkBytes: 32 },
+  ls160: { label: "leanSPHINCS, 160-bit (repo, 14 Dec 2026)", sigBytes: 6772, pkBytes: 40, limits: [130687, 33981680] },
+  ls143: { label: "leanSPHINCS, 143-bit (EIP-8141 text, hegota-devnet-0)", sigBytes: 5646, pkBytes: 36, limits: [340000, 32610000] },
 };
 
 export const CAPACITY = {
   bpo2: { label: "BPO2, live (14 / 21)", target: 14, max: 21, updateFraction: 11684671 },
-  bpo3: { label: "BPO3, no date (21 / 32)", target: 21, max: 32, updateFraction: 20609697 },
+  // go-ethereum params/config.go DefaultBPO3BlobConfig; EIP-8138 leaves BPO3's values TODO.
+  bpo3: { label: "BPO3, no date (21 / 32, geth default)", target: 21, max: 32, updateFraction: 20609697 },
+  // The staged-capacity proposal (gist nflaig): 22 / 33 with the update fraction scaled to capacity.
   bpo2833: { label: "Proposal (22 / 33)", target: 22, max: 33, updateFraction: 18361626 },
 };
 
-// Used for chains without a batch measurement: the transaction-weighted average of the measured chains.
+// Used for chains without a batch measurement when the snapshot carries no average of the measured chains
+// (p.fallback, which build_snapshot.py computes weighted by signed transactions).
 export const FALLBACK = { inline: [[0, 6830, 6870], [1, 6810, 6850]], aggDeltaPerTx: -45 };
 
 export const DEFAULTS = {
@@ -52,7 +55,7 @@ function interp(curve, share, col) {
 
 // Compressed bytes one PQ transaction adds to its chain's batches over the same transaction signed with ECDSA.
 export function inlineAddedBytes(c, p) {
-  const curve = c.measured?.inline ?? FALLBACK.inline;
+  const curve = c.measured?.inline ?? p.fallback?.inline ?? FALLBACK.inline;
   const s = SCHEMES[p.scheme];
   const shift = s.sigBytes + s.pkBytes - MEASURED_SCHEME.sigBytes - MEASURED_SCHEME.pkBytes;
   return interp(curve, c.pqShare, p.profile === "automated" ? 2 : 1) + shift;
@@ -72,11 +75,14 @@ export function chainResults(chains, p) {
     // (alt-DA, or not labelled) adds no Ethereum blob demand.
     const pqTxPerDay = c.stateDiffs || !c.blobsPerDay ? 0 : (c.signedTxPerDay || 0) * c.pqShare;
     // An ERC-4337 bundle carries one more signature per user operation in its calldata; a PQ account's user
-    // operation carries a leanSPHINCS signature there instead.
-    const sigsPerTx = 1 + (c.measured?.userOpsPerTx ?? 0);
-    const perTx = inlineAddedBytes(c, p) * sigsPerTx;
+    // operation carries a leanSPHINCS signature there instead. Those signatures are calldata, not PROOF frames, so
+    // EIP-8288 aggregation does not remove them: under aggregation only the transaction's own frame shrinks.
+    const userOps = c.measured?.userOpsPerTx ?? 0;
+    const perSig = inlineAddedBytes(c, p);
+    const perTx = perSig * (1 + userOps);
+    const perTxAgg = (c.measured?.aggDeltaPerTx ?? p.fallback?.aggDeltaPerTx ?? FALLBACK.aggDeltaPerTx) + userOps * perSig;
     const inline = pqTxPerDay * perTx;
-    const agg = pqTxPerDay * sigsPerTx * (c.measured?.aggDeltaPerTx ?? FALLBACK.aggDeltaPerTx);
+    const agg = pqTxPerDay * perTxAgg;
     const proof = p.sharedAggregator ? 0 : proofBytesPerDay(p, c.batchIntervalSec);
     const mode = c.mode === "cheapest" ? (inline <= agg + proof ? "inline" : "aggregated") : c.mode;
     let addedBytesPerDay = 0;
@@ -92,6 +98,8 @@ export function chainResults(chains, p) {
       mode,
       pqTxPerDay,
       inlineBytesPerPqTx: perTx,
+      // Bytes per PQ transaction in the mode used, with the chain's proof stream shared over its PQ transactions.
+      bytesPerPqTx: pqTxPerDay > 0 ? (addedBytesPerDay + fixedBytesPerDay) / pqTxPerDay : mode === "aggregated" ? perTxAgg : perTx,
       addedBytesPerDay,
       fixedBytesPerDay,
       baselineBlobsPerBlock: c.blobsPerDay / SLOTS_PER_DAY,
@@ -117,11 +125,13 @@ export function equilibrium({ demand, target, pRef, floor, elasticity }) {
   return { price: Math.max(floor, pRef * (demand / target) ** (1 / elasticity)), pricedOut: demand - target };
 }
 
-// One EIP-4844 excess update with the EIP-7918 reserve price, from a block's excess, blobs used, and base fee.
+// One EIP-4844 excess update with the EIP-7918 reserve price, from a block's excess, blobs used, and base fee, in
+// the order of EIP-7918's calc_excess_blob_gas.
 export function nextExcess(excess, used, baseFeeWei, { target, max, updateFraction }) {
+  if (excess + used * GAS_PER_BLOB < target * GAS_PER_BLOB) return 0;
   const p = MIN_BLOB_BASE_FEE * Math.exp(excess / updateFraction);
   if (BLOB_BASE_COST * baseFeeWei > GAS_PER_BLOB * p) return excess + (used * GAS_PER_BLOB * (max - target)) / max;
-  return Math.max(0, excess + (used - target) * GAS_PER_BLOB);
+  return excess + (used - target) * GAS_PER_BLOB;
 }
 export const feeAt = (excess, updateFraction) => MIN_BLOB_BASE_FEE * Math.exp(excess / updateFraction);
 

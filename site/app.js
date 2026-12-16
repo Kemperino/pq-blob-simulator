@@ -5,7 +5,7 @@ const SHARES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 
 const COLORS = ["#627eea", "#2b2f77", "#38bdf8", "#e0457b", "#a78bfa", "#0ea5e9", "#4f46e5", "#94a3b8"];
 const ELASTICITY_COLORS = ["#e0457b", "#a78bfa", "#627eea", "#2b2f77"];
 
-const state = { ...DEFAULTS, share: 0.1, mode: "inline", overrides: {}, windowDays: 14 };
+const state = { ...DEFAULTS, share: 0.1, mode: "inline", overrides: {}, windowDays: 10 };
 let snap, baseNet, net, winChains, blockData, charts = {};
 
 const fmt = (x, d = 1) => (x == null || !isFinite(x) ? "–" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
@@ -99,7 +99,8 @@ function render() {
   // are a few minutes each, too few to set an average.
   const ecdsaBytes = avg((x) => x.blobBytesPerSignedTx ?? x.measured.bytesPerTx);
   const perTxInline = avg((x) => x.inlineBytesPerPqTx);
-  const pqDelta = avg((x) => (x.mode === "inline" ? x.inlineBytesPerPqTx : x.measured.aggDeltaPerTx));
+  // In the mode each chain uses; under aggregation this includes the chain's share of its proof stream.
+  const pqDelta = avg((x) => x.bytesPerPqTx);
   $("kpis").innerHTML = [
     kpi("Blob demand", `${fmt(demand)} <small>blobs/block</small>`, `${state.windowDays}-day avg ${fmt(net.baselineBlobsPerBlock)} · target ${cap.target} · max ${cap.max}`, demand > cap.target ? "warn" : "ok"),
     kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} signed tx/s on chains posting blobs`),
@@ -130,6 +131,15 @@ function render() {
 // The live numbers in the methodology section, and its per-chain comparison.
 function renderMethod(r, ecdsaBytes) {
   const { cap } = r;
+  const ms = r.rows.filter((c) => c.measured).map((c) => c.measured);
+  if (ms.length) {
+    const nb = ms.map((m) => m.batches), first = ms.map((m) => m.firstBatch).filter(Boolean).sort()[0], last = ms.map((m) => m.lastBatch).filter(Boolean).sort().at(-1);
+    const rebuilt = ms.flatMap((m) => m.rebuiltOverPosted ?? []).filter((x) => x != null);
+    const range = Math.min(...nb) === Math.max(...nb) ? `${nb[0]}` : `${Math.min(...nb)} to ${Math.max(...nb)}`;
+    $("m-sample").textContent = `${range} batches per chain, ${ms.reduce((a, m) => a + m.txs, 0).toLocaleString("en-US")} transactions in all` +
+      (first ? `, spread from ${first.slice(0, 10)} to ${last.slice(0, 10)}` : "") +
+      (rebuilt.length ? `. Rebuilt without changes, every batch compresses to within ${fmt(100 * Math.max(...rebuilt.map((x) => Math.abs(x - 1))), 1)}% of the size the chain posted` : "");
+  }
   const up = Math.exp(((cap.max - cap.target) * 131072) / cap.updateFraction) - 1;
   const down = 1 - Math.exp((-cap.target * 131072) / cap.updateFraction);
   $("m-step").textContent = `At ${cap.target} / ${cap.max}, a full block raises the fee ${fmt(up * 100, 1)}%, so it doubles in ${Math.ceil(Math.log(2) / Math.log(1 + up))} full blocks (under 2 minutes); an empty block lowers it ${fmt(down * 100, 1)}%.`;
@@ -148,7 +158,7 @@ function renderMethod(r, ecdsaBytes) {
 }
 
 function renderTable(r) {
-  const head = `<tr><th>Chain</th><th>Stack</th><th>Blobs/day</th><th>Blobs/block</th><th>Signed tx/day</th><th title="Cross-check: growthepie transactions per day, 7 days">growthepie</th><th title="Blob bytes per signed transaction today">B/tx</th><th title="Share of a decoded batch's transactions whose sender already sent one in it">Repeat</th><th>PQ share</th><th>Mode</th><th>PQ tx/s</th><th title="Compressed bytes a PQ transaction adds, with its user operations">B per PQ tx</th><th>Added blobs/block</th></tr>`;
+  const head = `<tr><th>Chain</th><th>Stack</th><th>Blobs/day</th><th>Blobs/block</th><th>Signed tx/day</th><th title="Cross-check: growthepie transactions per day, 7 days">growthepie</th><th title="Blob bytes per signed transaction today">B/tx</th><th title="Share of a decoded batch's transactions whose sender already sent one in it">Repeat</th><th>PQ share</th><th>Mode</th><th>PQ tx/s</th><th title="Compressed bytes a PQ transaction adds, with its user operations and, under aggregation, its share of the chain's proofs">B per PQ tx</th><th>Added blobs/block</th></tr>`;
   const rows = r.rows.map((c) => {
     const o = state.overrides[c.key] || {};
     const inactive = !c.blobsPerDay || c.stateDiffs || !c.signedTxPerDay;
@@ -165,7 +175,7 @@ function renderTable(r) {
         <option value="aggregated" ${o.mode === "aggregated" ? "selected" : ""}>aggregated</option>
         <option value="cheapest" ${o.mode === "cheapest" ? "selected" : ""}>cheapest</option></select>
         ${inactive ? "" : `<span class="src">${c.mode}</span>`}</td>
-      <td>${fmt(c.pqTxPerDay / 86400, 1)}</td><td>${inactive ? "–" : int(c.mode === "inline" ? c.inlineBytesPerPqTx : m?.aggDeltaPerTx ?? -45)}</td><td>${fmt(c.addedBlobsPerBlock, 2)}</td></tr>`;
+      <td>${fmt(c.pqTxPerDay / 86400, 1)}</td><td>${inactive ? "–" : int(c.bytesPerPqTx)}</td><td>${fmt(c.addedBlobsPerBlock, 2)}</td></tr>`;
   });
   if (r.sharedBlobsPerBlock) rows.push(`<tr><td>Shared aggregator</td><td>EIP-8288</td><td colspan="10"></td><td>${fmt(r.sharedBlobsPerBlock, 2)}</td></tr>`);
   rows.push(`<tr class="inactive"><td>Other submitters</td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="9"></td></tr>`);
@@ -298,10 +308,10 @@ function renderFeeReplay(addedPerDay) {
   if (!blockData) return;
   const r = replayBlocks({ ...blockData, hourBlocks: H.blocks, added, cap, elasticity: state.elasticity, startFee: H.firstFee ?? H.fee[0] });
   const q = (arr, p) => { const a = Float64Array.from(arr).sort(); return a[Math.floor(p * (a.length - 1))]; };
-  const atFloor = (fees) => fees.filter((f, i) => f < 1.5 * (H.baseFee[i] / 16)).length / fees.length;
+  const atFloor = (fees) => fees.filter((f, i) => f < 1.1 * (H.baseFee[i] / 16)).length / fees.length;
   const g = (w) => (w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
   $("replay-note").innerHTML = `Median hourly blob fee <b>${g(q(H.fee, 0.5))}</b> actual → <b>${g(q(r.fee, 0.5))}</b> with PQ; ` +
-    `99th percentile ${g(q(H.fee, 0.99))} → ${g(q(r.fee, 0.99))}. Hours at the floor: ${fmt(atFloor(H.fee) * 100, 0)}% → ${fmt(atFloor([...r.fee]) * 100, 0)}%. ` +
+    `99th percentile ${g(q(H.fee, 0.99))} → ${g(q(r.fee, 0.99))}. Hours within 10% of the floor: ${fmt(atFloor(H.fee) * 100, 0)}% → ${fmt(atFloor([...r.fee]) * 100, 0)}%. ` +
     `Replay of ${int(H.blockCount)} real blocks at elasticity ${fmt(state.elasticity, 2)}.`;
   const t0 = H.start * 1000;
   // Plot every 6th hour to keep the chart light.
@@ -334,14 +344,16 @@ function bind() {
   $("share").value = state.share * 100;
   const on = (id, fn, ev = "input") => $(id).addEventListener(ev, (e) => { fn(e.target); render(); });
   on("share", (t) => (state.share = t.value / 100));
-  on("window", (t) => { state.windowDays = +t.value; applyWindow();
-if (snap.history?.hourly) {
-  // Every block of the history, for the fee replay (about 3 MB); the page renders without it first.
-  fetch("data/blocks.bin").then((r) => r.arrayBuffer()).then((b) => { blockData = decodeBlocks(b, snap.history.hourly.blockCount); render(); });
-} }, "change");
+  on("window", (t) => { state.windowDays = +t.value; applyWindow(); }, "change");
   if (!snap.history) $("window").closest("label").style.display = "none";
   on("mode", (t) => (state.mode = t.value), "change");
-  on("scheme", (t) => (state.scheme = t.value), "change");
+  const profileLabels = () => {
+    const [std, auto] = SCHEMES[state.scheme].limits;
+    $("profile").options[0].text = `Standard: ${std.toLocaleString("en-US")} signatures per key`;
+    $("profile").options[1].text = `Automated: ${auto.toLocaleString("en-US")} signatures per key`;
+  };
+  profileLabels();
+  on("scheme", (t) => { state.scheme = t.value; profileLabels(); }, "change");
   on("capacity", (t) => (state.capacity = t.value), "change");
   on("profile", (t) => (state.profile = t.value), "change");
   on("elasticity", (t) => (state.elasticity = +t.value));
@@ -370,9 +382,19 @@ function renderSources() {
 snap = await (await fetch("data/snapshot.json")).json();
 baseNet = { ...snap.network, blobBaseFeeWei: snap.network.blobBaseFeeMedianWei, baseFeeWei: snap.network.baseFeeMedianWei };
 applyWindow();
+state.fallback = snap.fallback;
 if (snap.history?.hourly) {
-  // Every block of the history, for the fee replay (about 3 MB); the page renders without it first.
-  fetch("data/blocks.bin").then((r) => r.arrayBuffer()).then((b) => { blockData = decodeBlocks(b, snap.history.hourly.blockCount); render(); });
+  // Every block of the history, for the fee replay (3 MB gzip, decompressed here so any static host can serve it);
+  // the page renders without it first.
+  fetch("data/blocks.bin.gz")
+    .then((r) => r.arrayBuffer())
+    .then((b) => {
+      // A host may already have decompressed it (Content-Encoding: gzip); gzip data starts with 1f 8b.
+      const u = new Uint8Array(b, 0, 2);
+      return u[0] === 0x1f && u[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b;
+    })
+    .then((b) => { blockData = decodeBlocks(b, snap.history.hourly.blockCount); render(); })
+    .catch((e) => { $("replay-note").textContent = `The block data could not be loaded (${e.message}), so the fee replay is not shown.`; });
 }
 bind();
 renderSources();

@@ -1,315 +1,696 @@
 {
  "chain": "unichain",
- "fetchedAt": "2026-12-16T09:48:24.487Z",
+ "fetchedAt": "2026-12-16T15:02:47.546Z",
+ "spanDays": 18,
  "sampleBlobTxs": [
-  "0xcfdb5a5421e62075f21d1bd9efbe5390aa7f91fda6cf276d8b64647ad580971e",
-  "0xe86eeeb128bf5492b50593e1b79422b2f5cfdc22bd9a2c93ac37b91561c82c79",
-  "0x2c2932e1666a86c3a1fd493d3ae713ab4f88e32f7025c3f8c3f688600f810206",
-  "0x741fad7c5390f6ee7aaf29d0d8ab526d641a28f4516735a6987becf3e4abf36f",
-  "0xdc163b633758c7d5ced9c3bf49a94e6b35992b6bb8d99bb8588f9418036343f7",
-  "0x36616a6c4629e5da941b67f92210abd39ddaac8344638049ec37fe9841f3e943",
-  "0x1df94d0dce98d23b54923bb843ae354ee6870ad2cbdf8b2d514b2ffeaa3c9109",
-  "0x7dda0b44d99a50a4fe14853fffe1b7b5a4cdfc702eb196339a1429414cb62e75",
-  "0x294fab3b4c50d117e0140fdf560657d5f14c347d32e19818c59cef22ba3bdce3",
-  "0x0d24ef1729a51b5b9ff7ca1fc214a48131b5b9a0238bcb37aa797f56d16265f9",
-  "0xcec196298893df09ed9078000771ae2b628ac06990f88e21cd001a4bc04a4615",
-  "0x39060c2377b11759b5d59eb6d32be9e8382e96c974d55788f42052dc9b692f64",
-  "0x153426273f1704eec89bd539caaf416a9a8c008b113fc8ffa4bbc12a6a47eb31",
-  "0x37f306b2359779e3ba692a2b224f5c081c22004938e5365118ffc40013982a62",
-  "0x7334bd6601398f66f37054aeb647dfbb2e13b39705d3d4e971092862e7fab554",
-  "0xfb199f968ce83e085b6cdf9d12dc40ecd8f286a495f3dbd003e5fed3a38d413e",
-  "0x5fc4d3ce539ac7046a299a54301a3e4c971c6d943bdb6cf420c0497f2070e3f5",
-  "0xc3e073ca55e303c995e64671103cc956eddf70e09ed8af4f2b67c0bb201ae813"
+  "0x6f40b9ca8be8c12656ca9d93f1bce000b9dc2803364b9ab9331566da9e7043c4",
+  "0xf5fc420368afbfebd84b1b1055fcb0a9042a8c420eb24496b9f16427d157726c",
+  "0x50fd04ba7656db7aa926a37a25bbc3cac55131a7d80588f22a1008eca5f958bb",
+  "0x2b4a03a502939ff6d55d43d626b356b6c3475714d1ba35a33db2fd796389c9aa",
+  "0x9cec1d2b92d51ea47e0d9f6bbc059b6a5729d4f8b5f0bd9e50b31ff8a0ea5a75",
+  "0x1449dc2ffc1e6df47241404a756702923c28c85bb5d3a5fea9d7f43b3bda9cd8",
+  "0x9a4fbccf3ccf248f92626c340f67d0c591f861061b5762829004d6d51025b7f2",
+  "0x8fb01a0012e1e374e830d878388dde390c32725bd1414bbdbf2bfb1d88f2dbf2",
+  "0xcb89780518686b58c2e83a4e35cc4e7d8ae40a4c92261c89ab66a6f5e1392786",
+  "0x2df67491ed848782ae778932e732101b417c40a35f38c25339a9e22d827c6ee5",
+  "0x08ed046931649b69bd9e3e9078afb602fa41d227c87405165a3b81882195e56f",
+  "0x2749f1e634a452d4aeeb38048288e37b7e4aaab1690e3f4358afdb5076a61296",
+  "0x3391d126427e42dc06a021cf0b34f7559fe1d92638276316d258a5f3d4ba7ae3",
+  "0x6608d8463e1c547b6fcf54539d22285770fb2673966293a18dd302ff14397951",
+  "0x5b73323b8915ed041b95a268600eeb27a71b9f1c922fa77b1244e2d16150f14b",
+  "0x875fd400eb44cafd2d42547f49313a3c8d71e4092240fe8e57d3a70ee5f58374",
+  "0xb39a83c5e29701d1a2bfc45b1c4a9a56045270be4a3cf1e0689580380ce4441f",
+  "0x199ec6908a3c0e992f320b74efb569e2fdc7bc86fb5127f49f4bf0bce052b6ea",
+  "0x607211ef6a683844c948137e7b3b74433de13ce66b9175cc42640eda4ebf614d",
+  "0x77bcb9f1796c6dc6781f773e75c4dee3afcbe12a7b4a2cf3777da16a2dc87b19",
+  "0xbff5f13abd83c70356f212a2be243c8bd22d3b88eaf9ea77159ec01b1c08f815",
+  "0x784d2696c5f1f0b66955e713e23d33d9970f356756fd2c6740bade534fa7d633",
+  "0xf2ff3a412e420efb47fa10fceda1ad0214ca7531109cbe4ecff033b4216d6468",
+  "0x1994ca488ea544d27d80ce2d7f465afdb235ce6a33d8788ae6e565b8cf58b9f0",
+  "0x51bef66f41b588957bccd13826de62daf588550f2ab0dae340bcf34d1828bed0",
+  "0x6ad0f01d7ac760fd82a1763b1fb46d9b99c1f98d5ec1b178aae84ae86c6e9783",
+  "0x689e0d413da125e77c73079bb1ce596944b0fe7ac42343437590a0ed7afd5759",
+  "0x9b752a77d4d7e4b31b3827e55b5aa446a94f3a3f7ea7f6e1c95f424064b12018",
+  "0x40a2ab786498c24423b7cdf037fcd2ea03e3aa8df30d8b5ce2b06c0c7f4c2f0a",
+  "0x4cb5e2713bda23b8f44d1018ea7391d9acb6123402c4ca58fac01baa880de26c",
+  "0xa7d93a415587fb7e351834c94a2ce88de735324dd4aeb6fd61871f7e8ebbb31c",
+  "0x3447cb515e4f0e53d07029edb8dc170d64c68f64e7afc796f5bfdfd27cd9c34d",
+  "0xb87cec67c73dabd09149b55d08854bb240d95ece7a434ef93830650b1bc7deb3",
+  "0x2795aea51fcb6dc2cf0bf3d8f52143d7f7a75930a56e69333390f396bc406e29",
+  "0x2650621aefd6d01a5ec0f6a1995613379eccba060b756ca43b763f39322bfdd5",
+  "0xc01b88b0d859a850ea1fed9138094202401b31612cf3b83ba0d10d4406a8955e"
  ],
  "batches": [
   {
-   "batch": "978997a1c9355688f2440c6dfc965a2e",
-   "blobs": 6,
-   "txs": 8157,
-   "rawBytes": 1572770,
-   "postedBytes": 780059,
+   "batch": "847da83683f2b7bf68be5bf925d08f76",
+   "time": "2026-12-15T20:18:35.000Z",
+   "blobs": 5,
+   "txs": 8636,
+   "rawBytes": 1180438,
+   "postedBytes": 618775,
    "compressor": {
     "quality": 9,
     "lgwin": 22,
-    "oneShotBytes": 780427,
-    "recompressedBytes": 784053
+    "oneShotBytes": 619981,
+    "recompressedBytes": 619981,
+    "rebuiltOverPosted": 1.0019490121611248
    },
-   "senders": 149,
-   "repeatShare": 0.9817334804462425,
-   "topSenderShare": 0.03984307956356504,
+   "senders": 201,
+   "repeatShare": 0.9767253358036128,
+   "topSenderShare": 0.03890690134321445,
+   "userOps": 3,
+   "entryPointTxs": 3,
+   "authorizations": 0,
+   "types": {
+    "0x2": 8568,
+    "0x0": 68
+   },
+   "ecdsaSigBytesPerTx": 64.45680870773506,
+   "bytesPerTx": 71.79029643353404,
+   "inline": {
+    "1": {
+     "pqTxs": 8636,
+     "actualShare": 1,
+     "addedPerPqTx": 6634.9385132005555,
+     "addedPerPqTxAutomated": 6743.1556276053725
+    },
+    "0.01": {
+     "pqTxs": 96,
+     "actualShare": 0.0111162575266327,
+     "addedPerPqTx": 6535.28125,
+     "addedPerPqTxAutomated": 6713.65625
+    },
+    "0.1": {
+     "pqTxs": 884,
+     "actualShare": 0.10236220472440945,
+     "addedPerPqTx": 6587.455882352941,
+     "addedPerPqTxAutomated": 6731.993212669683
+    },
+    "0.5": {
+     "pqTxs": 4344,
+     "actualShare": 0.5030106530801297,
+     "addedPerPqTx": 6646.725828729282,
+     "addedPerPqTxAutomated": 6749.657688766114
+    }
+   },
+   "aggregatedDeltaPerTx": -59.120194534506716
+  },
+  {
+   "batch": "82f26a6da1eb911387c6d2f5e6caa3cf",
+   "time": "2026-12-14T08:19:59.000Z",
+   "blobs": 4,
+   "txs": 5830,
+   "rawBytes": 801506,
+   "postedBytes": 421789,
+   "compressor": {
+    "quality": 9,
+    "lgwin": 22,
+    "oneShotBytes": 421789,
+    "recompressedBytes": 421789,
+    "rebuiltOverPosted": 1
+   },
+   "senders": 79,
+   "repeatShare": 0.9864493996569468,
+   "topSenderShare": 0.06123499142367067,
+   "userOps": 3,
+   "entryPointTxs": 3,
+   "authorizations": 1,
+   "types": {
+    "0x2": 5783,
+    "0x0": 46,
+    "0x4": 1
+   },
+   "ecdsaSigBytesPerTx": 64.32281303602058,
+   "bytesPerTx": 72.34802744425386,
+   "inline": {
+    "1": {
+     "pqTxs": 5830,
+     "actualShare": 1,
+     "addedPerPqTx": 6551.291252144082,
+     "addedPerPqTxAutomated": 6710.79691252144
+    },
+    "0.01": {
+     "pqTxs": 358,
+     "actualShare": 0.061406518010291594,
+     "addedPerPqTx": 6479.2793296089385,
+     "addedPerPqTxAutomated": 6680.360335195531
+    },
+    "0.1": {
+     "pqTxs": 719,
+     "actualShare": 0.12332761578044597,
+     "addedPerPqTx": 6478.013908205841,
+     "addedPerPqTxAutomated": 6678.67454798331
+    },
+    "0.5": {
+     "pqTxs": 2916,
+     "actualShare": 0.5001715265866209,
+     "addedPerPqTx": 6522.361796982167,
+     "addedPerPqTxAutomated": 6699.186899862826
+    }
+   },
+   "aggregatedDeltaPerTx": -62.31320754716981
+  },
+  {
+   "batch": "0d39ebc3f1c784ead6f54901a753ddac",
+   "time": "2026-12-12T20:22:59.000Z",
+   "blobs": 3,
+   "txs": 5448,
+   "rawBytes": 654550,
+   "postedBytes": 375847,
+   "compressor": {
+    "quality": 9,
+    "lgwin": 22,
+    "oneShotBytes": 375847,
+    "recompressedBytes": 375847,
+    "rebuiltOverPosted": 1
+   },
+   "senders": 50,
+   "repeatShare": 0.9908223201174743,
+   "topSenderShare": 0.06497797356828194,
    "userOps": 0,
    "entryPointTxs": 0,
    "authorizations": 0,
    "types": {
-    "0x2": 8057,
-    "0x0": 100
+    "0x2": 5423,
+    "0x0": 25
    },
-   "ecdsaSigBytesPerTx": 64.18254260144661,
-   "bytesPerTx": 96.12026480323648,
+   "ecdsaSigBytesPerTx": 64.24522760646109,
+   "bytesPerTx": 68.98806901615272,
    "inline": {
     "1": {
-     "pqTxs": 8157,
-     "addedPerPqTx": 6624.736667892607,
-     "addedPerPqTxAutomated": 6734.6242491111925
+     "pqTxs": 5448,
+     "actualShare": 1,
+     "addedPerPqTx": 6549.940528634361,
+     "addedPerPqTxAutomated": 6710.452826725404
     },
     "0.01": {
-     "pqTxs": 107,
-     "addedPerPqTx": 6508.2336448598135,
-     "addedPerPqTxAutomated": 6694.448598130841
+     "pqTxs": 338,
+     "actualShare": 0.06204111600587372,
+     "addedPerPqTx": 6479.568047337278,
+     "addedPerPqTxAutomated": 6676.665680473373
     },
     "0.1": {
-     "pqTxs": 816,
-     "addedPerPqTx": 6490.863970588235,
-     "addedPerPqTxAutomated": 6683.493872549019
+     "pqTxs": 667,
+     "actualShare": 0.1224302496328928,
+     "addedPerPqTx": 6484.013493253373,
+     "addedPerPqTxAutomated": 6678.433283358321
     },
     "0.5": {
-     "pqTxs": 4383,
-     "addedPerPqTx": 6570.368925393566,
-     "addedPerPqTxAutomated": 6720.338809034907
+     "pqTxs": 3008,
+     "actualShare": 0.5521292217327459,
+     "addedPerPqTx": 6522.627659574468,
+     "addedPerPqTxAutomated": 6698.127659574468
     }
    },
-   "aggregatedDeltaPerTx": -61.84087286992767
+   "aggregatedDeltaPerTx": -62.540381791483114
   },
   {
-   "batch": "fd487db27028227873a7c4bebd1e252c",
+   "batch": "e69af5c6e65c856c8f73c9bd6053e09e",
+   "time": "2026-12-11T08:29:47.000Z",
    "blobs": 6,
-   "txs": 10641,
-   "rawBytes": 1962936,
-   "postedBytes": 779172,
+   "txs": 10786,
+   "rawBytes": 1586923,
+   "postedBytes": 775974,
    "compressor": {
     "quality": 9,
     "lgwin": 22,
-    "oneShotBytes": 779950,
-    "recompressedBytes": 782786
+    "oneShotBytes": 775751,
+    "recompressedBytes": 775751,
+    "rebuiltOverPosted": 0.9997126192372425
    },
-   "senders": 262,
-   "repeatShare": 0.9753782539235034,
-   "topSenderShare": 0.0318579080913448,
-   "userOps": 4,
-   "entryPointTxs": 4,
+   "senders": 393,
+   "repeatShare": 0.9635638791025404,
+   "topSenderShare": 0.06536250695345819,
+   "userOps": 0,
+   "entryPointTxs": 0,
    "authorizations": 0,
    "types": {
-    "0x2": 10569,
-    "0x0": 72
+    "0x2": 10752,
+    "0x0": 34
    },
-   "ecdsaSigBytesPerTx": 64.43163236537919,
-   "bytesPerTx": 73.56319894746734,
+   "ecdsaSigBytesPerTx": 64.1437975152976,
+   "bytesPerTx": 71.92202855553495,
    "inline": {
     "1": {
-     "pqTxs": 10641,
-     "addedPerPqTx": 6595.071703787238,
-     "addedPerPqTxAutomated": 6728.5975002349405
+     "pqTxs": 10786,
+     "actualShare": 1,
+     "addedPerPqTx": 6648.507787873169,
+     "addedPerPqTxAutomated": 6748.145373632487
     },
     "0.01": {
-     "pqTxs": 320,
-     "addedPerPqTx": 6478.240625,
-     "addedPerPqTxAutomated": 6674.125
+     "pqTxs": 206,
+     "actualShare": 0.01909883181902466,
+     "addedPerPqTx": 6543.519417475728,
+     "addedPerPqTxAutomated": 6715.480582524272
     },
     "0.1": {
-     "pqTxs": 1341,
-     "addedPerPqTx": 6512.34750186428,
-     "addedPerPqTxAutomated": 6697.751677852349
+     "pqTxs": 1714,
+     "actualShare": 0.15890969775635083,
+     "addedPerPqTx": 6542.09276546091,
+     "addedPerPqTxAutomated": 6708.025087514586
     },
     "0.5": {
-     "pqTxs": 5323,
-     "addedPerPqTx": 6550.713319556641,
-     "addedPerPqTxAutomated": 6713.297012962615
+     "pqTxs": 5423,
+     "actualShare": 0.5027813832746152,
+     "addedPerPqTx": 6592.35884196939,
+     "addedPerPqTxAutomated": 6725.958510049788
     }
    },
-   "aggregatedDeltaPerTx": -61.52852175547411
+   "aggregatedDeltaPerTx": -57.98062302985351
   },
   {
-   "batch": "c8959af3a7ff5587e482dad355260b5c",
-   "blobs": 4,
-   "txs": 5603,
-   "rawBytes": 752297,
-   "postedBytes": 394527,
+   "batch": "86c01d34b6410153491963ff0fd99a04",
+   "time": "2026-12-09T20:16:59.000Z",
+   "blobs": 5,
+   "txs": 5864,
+   "rawBytes": 1507826,
+   "postedBytes": 524620,
    "compressor": {
-    "quality": 9,
+    "quality": 10,
     "lgwin": 22,
-    "oneShotBytes": 394527,
-    "recompressedBytes": 395264
+    "oneShotBytes": 524620,
+    "recompressedBytes": 524620,
+    "rebuiltOverPosted": 1
    },
-   "senders": 74,
-   "repeatShare": 0.9867927895770123,
-   "topSenderShare": 0.06086025343565947,
+   "senders": 132,
+   "repeatShare": 0.9774897680763983,
+   "topSenderShare": 0.05678717598908595,
+   "userOps": 6,
+   "entryPointTxs": 6,
+   "authorizations": 0,
+   "types": {
+    "0x2": 5433,
+    "0x0": 431
+   },
+   "ecdsaSigBytesPerTx": 64.0900409276944,
+   "bytesPerTx": 89.46452933151433,
+   "inline": {
+    "1": {
+     "pqTxs": 5864,
+     "actualShare": 1,
+     "addedPerPqTx": 6617.244031377899,
+     "addedPerPqTxAutomated": 6741.993349249659
+    },
+    "0.01": {
+     "pqTxs": 367,
+     "actualShare": 0.06258526603001364,
+     "addedPerPqTx": 6457.449591280654,
+     "addedPerPqTxAutomated": 6682.280653950954
+    },
+    "0.1": {
+     "pqTxs": 615,
+     "actualShare": 0.10487721691678036,
+     "addedPerPqTx": 6524.923577235772,
+     "addedPerPqTxAutomated": 6710.10243902439
+    },
+    "0.5": {
+     "pqTxs": 2957,
+     "actualShare": 0.5042633015006821,
+     "addedPerPqTx": 6570.587757862699,
+     "addedPerPqTxAutomated": 6726.823469732837
+    }
+   },
+   "aggregatedDeltaPerTx": -58.690143246930425
+  },
+  {
+   "batch": "64bd5fddc0eeb15f9a996bc342c2d304",
+   "time": "2026-12-08T08:15:23.000Z",
+   "blobs": 4,
+   "txs": 5948,
+   "rawBytes": 856997,
+   "postedBytes": 427834,
+   "compressor": {
+    "quality": 10,
+    "lgwin": 22,
+    "oneShotBytes": 427834,
+    "recompressedBytes": 427834,
+    "rebuiltOverPosted": 1
+   },
+   "senders": 106,
+   "repeatShare": 0.9821788836583726,
+   "topSenderShare": 0.05699394754539341,
+   "userOps": 6,
+   "entryPointTxs": 6,
+   "authorizations": 4,
+   "types": {
+    "0x2": 5854,
+    "0x0": 90,
+    "0x4": 4
+   },
+   "ecdsaSigBytesPerTx": 64.08725622057834,
+   "bytesPerTx": 71.92905178211163,
+   "inline": {
+    "1": {
+     "pqTxs": 5948,
+     "actualShare": 1,
+     "addedPerPqTx": 6579.692837928716,
+     "addedPerPqTxAutomated": 6723.723100201749
+    },
+    "0.01": {
+     "pqTxs": 380,
+     "actualShare": 0.06388702084734364,
+     "addedPerPqTx": 6460.6973684210525,
+     "addedPerPqTxAutomated": 6659.384210526316
+    },
+    "0.1": {
+     "pqTxs": 731,
+     "actualShare": 0.12289845326160054,
+     "addedPerPqTx": 6474.009575923393,
+     "addedPerPqTxAutomated": 6670.55266757866
+    },
+    "0.5": {
+     "pqTxs": 3043,
+     "actualShare": 0.511600537995965,
+     "addedPerPqTx": 6541.110088728229,
+     "addedPerPqTxAutomated": 6706.755504436412
+    }
+   },
+   "aggregatedDeltaPerTx": -60.905010087424344
+  },
+  {
+   "batch": "5ff16fef49ce5c5cf630fe7d9364dbc6",
+   "time": "2026-12-06T20:23:11.000Z",
+   "blobs": 4,
+   "txs": 5941,
+   "rawBytes": 885876,
+   "postedBytes": 439953,
+   "compressor": {
+    "quality": 10,
+    "lgwin": 22,
+    "oneShotBytes": 439953,
+    "recompressedBytes": 439953,
+    "rebuiltOverPosted": 1
+   },
+   "senders": 106,
+   "repeatShare": 0.9821578858777984,
+   "topSenderShare": 0.056051169836727824,
    "userOps": 0,
    "entryPointTxs": 0,
    "authorizations": 1,
    "types": {
-    "0x2": 5535,
-    "0x0": 67,
+    "0x2": 5821,
+    "0x0": 119,
     "0x4": 1
    },
-   "ecdsaSigBytesPerTx": 64.36962341602712,
-   "bytesPerTx": 70.54506514367303,
+   "ecdsaSigBytesPerTx": 64.11799360377042,
+   "bytesPerTx": 74.05369466419795,
    "inline": {
     "1": {
-     "pqTxs": 5603,
-     "addedPerPqTx": 6537.635373906835,
-     "addedPerPqTxAutomated": 6703.903980010708
+     "pqTxs": 5941,
+     "actualShare": 1,
+     "addedPerPqTx": 6588.709476519104,
+     "addedPerPqTxAutomated": 6727.1279245918195
     },
     "0.01": {
-     "pqTxs": 343,
-     "addedPerPqTx": 6473.084548104956,
-     "addedPerPqTxAutomated": 6668.603498542274
+     "pqTxs": 332,
+     "actualShare": 0.0558828480053863,
+     "addedPerPqTx": 6432.280120481928,
+     "addedPerPqTxAutomated": 6652.493975903614
     },
     "0.1": {
-     "pqTxs": 735,
-     "addedPerPqTx": 6490.465306122449,
-     "addedPerPqTxAutomated": 6681.391836734694
+     "pqTxs": 700,
+     "actualShare": 0.1178252819390675,
+     "addedPerPqTx": 6471.72,
+     "addedPerPqTxAutomated": 6669.614285714286
     },
     "0.5": {
-     "pqTxs": 2847,
-     "addedPerPqTx": 6519.57674745346,
-     "addedPerPqTxAutomated": 6696.549701440113
+     "pqTxs": 3298,
+     "actualShare": 0.5551253997643494,
+     "addedPerPqTx": 6541.383262583384,
+     "addedPerPqTxAutomated": 6707.160097028502
     }
    },
-   "aggregatedDeltaPerTx": -62.922006068177765
+   "aggregatedDeltaPerTx": -60.483756943275544
   },
   {
-   "batch": "6ae5590fb24abb0bd47f79829bc410b8",
+   "batch": "7e555c9fb9ac35cca8329510eeee890f",
+   "time": "2026-12-05T08:29:11.000Z",
    "blobs": 6,
-   "txs": 10784,
-   "rawBytes": 1442726,
-   "postedBytes": 753006,
+   "txs": 9259,
+   "rawBytes": 1418334,
+   "postedBytes": 670776,
    "compressor": {
-    "quality": 9,
+    "quality": 10,
     "lgwin": 22,
-    "oneShotBytes": 752991,
-    "recompressedBytes": 752836
+    "oneShotBytes": 670776,
+    "recompressedBytes": 670776,
+    "rebuiltOverPosted": 1
    },
-   "senders": 354,
-   "repeatShare": 0.9671735905044511,
-   "topSenderShare": 0.07854228486646884,
-   "userOps": 1,
-   "entryPointTxs": 1,
-   "authorizations": 0,
-   "types": {
-    "0x2": 10783,
-    "0x0": 1
-   },
-   "ecdsaSigBytesPerTx": 64.09495548961425,
-   "bytesPerTx": 69.81045994065282,
-   "inline": {
-    "1": {
-     "pqTxs": 10784,
-     "addedPerPqTx": 6605.450296735905,
-     "addedPerPqTxAutomated": 6726.149851632047
-    },
-    "0.01": {
-     "pqTxs": 115,
-     "addedPerPqTx": 6558.330434782609,
-     "addedPerPqTxAutomated": 6711.930434782608
-    },
-    "0.1": {
-     "pqTxs": 1186,
-     "addedPerPqTx": 6487.2613827993255,
-     "addedPerPqTxAutomated": 6672.412310286678
-    },
-    "0.5": {
-     "pqTxs": 5413,
-     "addedPerPqTx": 6550.91261777203,
-     "addedPerPqTxAutomated": 6703.175688158138
-    }
-   },
-   "aggregatedDeltaPerTx": -60.78746290801187
-  },
-  {
-   "batch": "2b8921a576f9265ed4423ace4275f832",
-   "blobs": 4,
-   "txs": 6610,
-   "rawBytes": 922088,
-   "postedBytes": 481536,
-   "compressor": {
-    "quality": 9,
-    "lgwin": 22,
-    "oneShotBytes": 481536,
-    "recompressedBytes": 482978
-   },
-   "senders": 202,
-   "repeatShare": 0.9694402420574887,
-   "topSenderShare": 0.05264750378214826,
-   "userOps": 4,
-   "entryPointTxs": 4,
-   "authorizations": 0,
-   "types": {
-    "0x2": 6551,
-    "0x0": 59
-   },
-   "ecdsaSigBytesPerTx": 64.49319213313161,
-   "bytesPerTx": 73.067776096823,
-   "inline": {
-    "1": {
-     "pqTxs": 6610,
-     "addedPerPqTx": 6575.099243570348,
-     "addedPerPqTxAutomated": 6718.144326777609
-    },
-    "0.01": {
-     "pqTxs": 67,
-     "addedPerPqTx": 6636.179104477612,
-     "addedPerPqTxAutomated": 6767.223880597015
-    },
-    "0.1": {
-     "pqTxs": 849,
-     "addedPerPqTx": 6528.873969375736,
-     "addedPerPqTxAutomated": 6697.493521790341
-    },
-    "0.5": {
-     "pqTxs": 3393,
-     "addedPerPqTx": 6562.152667256116,
-     "addedPerPqTxAutomated": 6713.253463012084
-    }
-   },
-   "aggregatedDeltaPerTx": -61.71285930408472
-  },
-  {
-   "batch": "25a4bcb5b4ad1bf285d840333810f3aa",
-   "blobs": 4,
-   "txs": 6464,
-   "rawBytes": 1138468,
-   "postedBytes": 506358,
-   "compressor": {
-    "quality": 9,
-    "lgwin": 22,
-    "oneShotBytes": 507024,
-    "recompressedBytes": 509538
-   },
-   "senders": 150,
-   "repeatShare": 0.9767945544554455,
-   "topSenderShare": 0.05228960396039604,
+   "senders": 229,
+   "repeatShare": 0.9752673074846095,
+   "topSenderShare": 0.03650502214061994,
    "userOps": 0,
    "entryPointTxs": 0,
    "authorizations": 0,
    "types": {
-    "0x2": 6333,
-    "0x0": 131
+    "0x2": 8905,
+    "0x0": 354
    },
-   "ecdsaSigBytesPerTx": 64.12113242574257,
-   "bytesPerTx": 78.82704207920793,
+   "ecdsaSigBytesPerTx": 64.00442812398747,
+   "bytesPerTx": 72.44583648342153,
    "inline": {
     "1": {
-     "pqTxs": 6464,
-     "addedPerPqTx": 6564.579672029703,
-     "addedPerPqTxAutomated": 6716.422957920792
+     "pqTxs": 9259,
+     "actualShare": 1,
+     "addedPerPqTx": 6654.826655146344,
+     "addedPerPqTxAutomated": 6751.738740684739
     },
     "0.01": {
-     "pqTxs": 78,
-     "addedPerPqTx": 6605.51282051282,
-     "addedPerPqTxAutomated": 6765.384615384615
+     "pqTxs": 109,
+     "actualShare": 0.011772329625229507,
+     "addedPerPqTx": 6526.798165137615,
+     "addedPerPqTxAutomated": 6708.770642201835
     },
     "0.1": {
-     "pqTxs": 859,
-     "addedPerPqTx": 6514.678696158324,
-     "addedPerPqTxAutomated": 6697.040745052386
+     "pqTxs": 935,
+     "actualShare": 0.10098282751917054,
+     "addedPerPqTx": 6501.273796791444,
+     "addedPerPqTxAutomated": 6684.336898395722
     },
     "0.5": {
-     "pqTxs": 3525,
-     "addedPerPqTx": 6545.80085106383,
-     "addedPerPqTxAutomated": 6711.504113475177
+     "pqTxs": 4760,
+     "actualShare": 0.51409439464305,
+     "addedPerPqTx": 6617.725,
+     "addedPerPqTxAutomated": 6736.894117647059
     }
    },
-   "aggregatedDeltaPerTx": -62.06512995049505
+   "aggregatedDeltaPerTx": -58.19667350685819
+  },
+  {
+   "batch": "c3462514b67bb3bcef7916c9e768d791",
+   "time": "2026-12-03T20:19:35.000Z",
+   "blobs": 6,
+   "txs": 7430,
+   "rawBytes": 2688283,
+   "postedBytes": 779990,
+   "compressor": {
+    "quality": 10,
+    "lgwin": 22,
+    "oneShotBytes": 779990,
+    "recompressedBytes": 779990,
+    "rebuiltOverPosted": 1
+   },
+   "senders": 192,
+   "repeatShare": 0.9741588156123823,
+   "topSenderShare": 0.03243606998654105,
+   "userOps": 0,
+   "entryPointTxs": 0,
+   "authorizations": 0,
+   "types": {
+    "0x2": 6650,
+    "0x0": 780
+   },
+   "ecdsaSigBytesPerTx": 64.09327052489905,
+   "bytesPerTx": 104.97846567967699,
+   "inline": {
+    "1": {
+     "pqTxs": 7430,
+     "actualShare": 1,
+     "addedPerPqTx": 6670.409690444146,
+     "addedPerPqTxAutomated": 6760.667698519515
+    },
+    "0.01": {
+     "pqTxs": 108,
+     "actualShare": 0.014535666218034994,
+     "addedPerPqTx": 6600.240740740741,
+     "addedPerPqTxAutomated": 6771.898148148148
+    },
+    "0.1": {
+     "pqTxs": 770,
+     "actualShare": 0.10363391655450875,
+     "addedPerPqTx": 6584.810389610389,
+     "addedPerPqTxAutomated": 6744.744155844156
+    },
+    "0.5": {
+     "pqTxs": 3753,
+     "actualShare": 0.505114401076716,
+     "addedPerPqTx": 6636.229682920331,
+     "addedPerPqTxAutomated": 6752.217692512657
+    }
+   },
+   "aggregatedDeltaPerTx": -57.02166890982503
+  },
+  {
+   "batch": "14be604759fca4dc253ccb327621b51b",
+   "time": "2026-12-02T08:17:11.000Z",
+   "blobs": 3,
+   "txs": 3684,
+   "rawBytes": 717944,
+   "postedBytes": 294683,
+   "compressor": {
+    "quality": 10,
+    "lgwin": 22,
+    "oneShotBytes": 294683,
+    "recompressedBytes": 294683,
+    "rebuiltOverPosted": 1
+   },
+   "senders": 106,
+   "repeatShare": 0.9712269272529859,
+   "topSenderShare": 0.09066232356134636,
+   "userOps": 4,
+   "entryPointTxs": 4,
+   "authorizations": 0,
+   "types": {
+    "0x2": 3516,
+    "0x0": 168
+   },
+   "ecdsaSigBytesPerTx": 64.0513029315961,
+   "bytesPerTx": 79.9899565689468,
+   "inline": {
+    "1": {
+     "pqTxs": 3684,
+     "actualShare": 1,
+     "addedPerPqTx": 6588.3303474484255,
+     "addedPerPqTxAutomated": 6727.487242128122
+    },
+    "0.01": {
+     "pqTxs": 43,
+     "actualShare": 0.011672095548317047,
+     "addedPerPqTx": 6584.837209302325,
+     "addedPerPqTxAutomated": 6745.46511627907
+    },
+    "0.1": {
+     "pqTxs": 390,
+     "actualShare": 0.10586319218241043,
+     "addedPerPqTx": 6488.802564102564,
+     "addedPerPqTxAutomated": 6678.397435897436
+    },
+    "0.5": {
+     "pqTxs": 2037,
+     "actualShare": 0.5529315960912052,
+     "addedPerPqTx": 6545.25969563083,
+     "addedPerPqTxAutomated": 6709.868924889543
+    }
+   },
+   "aggregatedDeltaPerTx": -59.33659066232356
+  },
+  {
+   "batch": "644284faf693b3565c0a47dad55aaabf",
+   "time": "2026-11-30T20:18:59.000Z",
+   "blobs": 3,
+   "txs": 3404,
+   "rawBytes": 654513,
+   "postedBytes": 270452,
+   "compressor": {
+    "quality": 10,
+    "lgwin": 22,
+    "oneShotBytes": 270452,
+    "recompressedBytes": 270452,
+    "rebuiltOverPosted": 1
+   },
+   "senders": 146,
+   "repeatShare": 0.9571092831962397,
+   "topSenderShare": 0.0972385428907168,
+   "userOps": 10,
+   "entryPointTxs": 10,
+   "authorizations": 0,
+   "types": {
+    "0x2": 3322,
+    "0x0": 82
+   },
+   "ecdsaSigBytesPerTx": 64.08607520564043,
+   "bytesPerTx": 79.45123384253819,
+   "inline": {
+    "1": {
+     "pqTxs": 3404,
+     "actualShare": 1,
+     "addedPerPqTx": 6586.254700352526,
+     "addedPerPqTxAutomated": 6726.503819036428
+    },
+    "0.01": {
+     "pqTxs": 346,
+     "actualShare": 0.10164512338425381,
+     "addedPerPqTx": 6454.864161849711,
+     "addedPerPqTxAutomated": 6666.537572254335
+    },
+    "0.1": {
+     "pqTxs": 346,
+     "actualShare": 0.10164512338425381,
+     "addedPerPqTx": 6454.864161849711,
+     "addedPerPqTxAutomated": 6666.537572254335
+    },
+    "0.5": {
+     "pqTxs": 1702,
+     "actualShare": 0.5,
+     "addedPerPqTx": 6551.123971797885,
+     "addedPerPqTxAutomated": 6711.183313748531
+    }
+   },
+   "aggregatedDeltaPerTx": -58.6780258519389
+  },
+  {
+   "batch": "f4fdede767e8325d21e81bc21c04094d",
+   "time": "2026-11-29T08:24:23.000Z",
+   "blobs": 6,
+   "txs": 10848,
+   "rawBytes": 2388523,
+   "postedBytes": 775789,
+   "compressor": {
+    "quality": 10,
+    "lgwin": 22,
+    "oneShotBytes": 775795,
+    "recompressedBytes": 775795,
+    "rebuiltOverPosted": 1.0000077340617102
+   },
+   "senders": 128,
+   "repeatShare": 0.9882005899705015,
+   "topSenderShare": 0.09199852507374631,
+   "userOps": 0,
+   "entryPointTxs": 0,
+   "authorizations": 0,
+   "types": {
+    "0x0": 153,
+    "0x2": 10695
+   },
+   "ecdsaSigBytesPerTx": 64.02719395280236,
+   "bytesPerTx": 71.51502581120944,
+   "inline": {
+    "1": {
+     "pqTxs": 10848,
+     "actualShare": 1,
+     "addedPerPqTx": 6554.2564528023595,
+     "addedPerPqTxAutomated": 6703.799041297935
+    },
+    "0.01": {
+     "pqTxs": 112,
+     "actualShare": 0.01032448377581121,
+     "addedPerPqTx": 6486.8125,
+     "addedPerPqTxAutomated": 6685.875
+    },
+    "0.1": {
+     "pqTxs": 1187,
+     "actualShare": 0.10942109144542773,
+     "addedPerPqTx": 6428.9368155012635,
+     "addedPerPqTxAutomated": 6642.2451558550965
+    },
+    "0.5": {
+     "pqTxs": 6340,
+     "actualShare": 0.5844395280235988,
+     "addedPerPqTx": 6508.228075709779,
+     "addedPerPqTxAutomated": 6681.039905362776
+    }
+   },
+   "aggregatedDeltaPerTx": -59.98128687315634
   }
  ]
 }

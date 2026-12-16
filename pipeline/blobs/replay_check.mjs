@@ -22,7 +22,8 @@ for (let i = 0; i < n; i++) {
   if (fake(excess) !== BigInt(Math.round(raw.readDoubleLE(i * 17 + 1)))) bad++;
   const used = BigInt(raw[i * 17]) * G, base = BigInt(Math.round(raw.readDoubleLE(i * 17 + 9)));
   const fee = fake(excess);
-  excess = C * base > G * fee ? excess + (used * (M - T)) / M : (excess + used < T * G ? 0n : excess + used - T * G);
+  // EIP-7918 calc_excess_blob_gas: shortfall check first, then the reserve-price branch.
+  excess = excess + used < T * G ? 0n : C * base > G * fee ? excess + (used * (M - T)) / M : excess + used - T * G;
 }
 console.log(`exact integer replay: ${n} blocks, ${bad} fee mismatches`);
 

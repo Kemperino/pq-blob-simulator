@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULTS, CAPACITY, inlineAddedBytes, chainResults, equilibrium, simulate, floorPrice, replayBlocks } from "../site/model.js";
+import { DEFAULTS, CAPACITY, inlineAddedBytes, chainResults, equilibrium, simulate, floorPrice, replayBlocks, nextExcess } from "../site/model.js";
 
 const p = (over = {}) => ({ ...DEFAULTS, ...over });
 const measured = { inline: [[0.1, 6900, 6950], [1, 6800, 6850]], aggDeltaPerTx: -40 };
@@ -24,6 +24,9 @@ test("only chains that post signatures to Ethereum blobs add demand", () => {
   // Each user operation in a bundle is one more signature.
   const ops = chainResults([chain({ pqShare: 0.1, measured: { ...measured, userOpsPerTx: 0.5 } })], p());
   assert.equal(ops.rows[0].addedBlobsPerBlock, (1e5 * 1.5 * 6900) / 130044 / 7200);
+  // Under aggregation the user operations' signatures stay inline; only the transaction's frame shrinks.
+  const opsAgg = chainResults([chain({ pqShare: 0.1, mode: "aggregated", measured: { ...measured, userOpsPerTx: 0.5 } })], p({ sharedAggregator: true }));
+  assert.equal(opsAgg.rows[0].addedBytesPerDay, 1e5 * (-40 + 0.5 * 6900));
 });
 
 test("aggregation: measured per-transaction delta plus one proof per interval, never more than one per batch", () => {
@@ -37,6 +40,12 @@ test("aggregation: measured per-transaction delta plus one proof per interval, n
   assert.deepEqual(pick.rows.map((r) => r.mode), ["inline", "aggregated"]);
   const shared = chainResults([chain({ mode: "aggregated" }), chain({ mode: "aggregated" })], p({ sharedAggregator: true }));
   assert.ok(Math.abs(shared.sharedBlobsPerBlock - perChain) < 1e-12);
+});
+
+test("the excess resets to zero when it and the block's blobs fall short of the target, before the floor rule", () => {
+  // EIP-7918 calc_excess_blob_gas checks the shortfall first: excess 0, 3 blobs, any base fee -> 0.
+  assert.equal(nextExcess(0, 3, 1e9, CAPACITY.bpo2), 0);
+  assert.equal(nextExcess(100 * 131072, 3, 1e18, CAPACITY.bpo2), 100 * 131072 + (3 * 131072 * 7) / 21);
 });
 
 test("full blocks raise the blob fee by exp(7 * 131072 / 11684671) per block at 14 / 21", () => {

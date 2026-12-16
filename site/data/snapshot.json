@@ -1,7 +1,27 @@
 {
- "generatedAt": "2026-12-16T13:39:51+00:00",
+ "generatedAt": "2026-12-16T16:19:35+00:00",
  "dune": true,
- "windowDays": 14,
+ "windowDays": 10,
+ "fallback": {
+  "inline": [
+   [
+    0.10851806498385563,
+    6771.173148561215,
+    6861.607002204348
+   ],
+   [
+    0.5124279514080264,
+    6756.118013729485,
+    6815.205365250006
+   ],
+   [
+    1.0,
+    6762.536155958614,
+    6806.514173665849
+   ]
+  ],
+  "aggDeltaPerTx": -38.070107392401816
+ },
  "sources": [
   {
    "name": "growthepie",
@@ -44,17 +64,17 @@
   {
    "name": "Dune: transactions",
    "what": "signed L2 transactions per chain per day (evms.transactions, without deposit and system types)",
-   "window": "2026-06-16 to 2026-12-15, defaults use the last 14 days"
+   "window": "2026-06-16 to 2026-12-15, defaults use the last 10 days"
   },
   {
    "name": "Dune: blobs",
    "what": "blobs per batch inbox per day (ethereum.transactions)",
-   "window": "2026-06-16 to 2026-12-15, defaults use the last 14 days"
+   "window": "2026-06-16 to 2026-12-15, defaults use the last 10 days"
   },
   {
    "name": "Dune: blocks",
    "what": "blobs, base fee and excess blob gas per day (ethereum.blocks)",
-   "window": "2026-06-16 to 2026-12-15, defaults use the last 14 days"
+   "window": "2026-06-16 to 2026-12-15, defaults use the last 10 days"
   },
   {
    "name": "Ethereum blocks (Alchemy)",
@@ -69,8 +89,8 @@
   "blobBaseFeeMedianWei": 5563101,
   "baseFeeMedianWei": 97679687,
   "blobsPerBlockRpc": 5.822265624999999,
-  "baselineBlobsPerBlock": 5.973253968253968,
-  "otherBlobsPerDay": 10420.642857142857,
+  "baselineBlobsPerBlock": 5.162958333333334,
+  "otherBlobsPerDay": 6597.3,
   "schedule": {
    "target": 14,
    "max": 21,
@@ -217,66 +237,84 @@
    "usableBytesPerBlob": 130044,
    "batchFormat": "OP v0, whole txs",
    "stateDiffs": false,
-   "blobsPerDay": 15246.0,
+   "blobsPerDay": 14211.0,
    "batchInbox": "0xff00000000000000000000000000000000008453",
    "batchIntervalSec": 31.92104234073059,
    "txPerDay": 10195868.142857144,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 336297.4285714286,
    "measured": {
-    "batches": 6,
-    "txs": 32399,
-    "fetchedAt": "2026-12-16T09:55:05.386Z",
-    "txsPerBlob": 875.6486486486486,
-    "bytesPerTx": 152.62094509089786,
-    "ecdsaSigBytesPerTx": 67.8653970801568,
-    "repeatShare": 0.5600790147844069,
-    "topSenderShare": 0.023958519578043985,
-    "userOpsPerTx": 0.0639834562795148,
-    "authorizationsPerTx": 0.002129695360967931,
+    "batches": 12,
+    "txs": 60662,
+    "fetchedAt": "2026-12-16T14:23:54.151Z",
+    "txsPerBlob": 787.8181818181819,
+    "bytesPerTx": 154.1239820645544,
+    "ecdsaSigBytesPerTx": 66.8532524479905,
+    "repeatShare": 0.5731594738056773,
+    "topSenderShare": 0.03501945525291829,
+    "userOpsPerTx": 0.05598232831096898,
+    "authorizationsPerTx": 0.0049124657940720715,
     "compressorFit": [
      1.0,
-     0.999989716827127,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
      1.0,
      1.0,
      1.0,
      1.0
     ],
+    "rebuiltOverPosted": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T07:55:23.000Z",
+    "lastBatch": "2026-12-15T19:56:47.000Z",
     "compressor": "brotli q10",
     "inline": [
      [
-      0.01,
-      6871.1260744985675,
-      6935.521489971346
+      0.1017111206356533,
+      6873.8082658022695,
+      6934.675364667747
      ],
      [
-      0.1,
-      6823.701754385965,
-      6873.62757771622
-     ],
-     [
-      0.5,
-      6802.696188479092,
-      6829.512951770075
+      0.5007583000890178,
+      6824.265628600586,
+      6854.624518550219
      ],
      [
       1.0,
-      6799.80187660113,
-      6814.679002438347
+      6817.085539546998,
+      6835.368237117141
      ]
     ],
-    "aggDeltaPerTx": -45.954936880767924
+    "aggDeltaPerTx": -31.42741749365336
    },
-   "blobDerivedTxPerDay": 13350139.297297297,
-   "signedTxPerDay": 12074073.857142856,
+   "blobDerivedTxPerDay": 11195684.181818182,
+   "signedTxPerDay": 10963778.8,
    "rpcSignedTxPerDay": 11151000,
-   "blobBytesPerSignedTx": 164.2072797846181,
+   "blobBytesPerSignedTx": 168.5600665347243,
    "fullness": 0.960967903689332,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -286,64 +324,84 @@
    "usableBytesPerBlob": 130048,
    "batchFormat": "Nitro, whole txs",
    "stateDiffs": false,
-   "blobsPerDay": 5523.071428571428,
+   "blobsPerDay": 5072.0,
    "batchInbox": "0xbd0d173eeb87d57a09521c24388a12789f33ba96",
    "batchIntervalSec": 53.69992854890486,
    "txPerDay": 4649644.428571428,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 485016.5714285714,
    "measured": {
-    "batches": 4,
-    "txs": 7863,
-    "fetchedAt": "2026-12-16T10:13:30.856Z",
-    "txsPerBlob": 655.25,
-    "bytesPerTx": 201.8486582729238,
-    "ecdsaSigBytesPerTx": 67.84420704565687,
-    "repeatShare": 0.4878545084573318,
-    "topSenderShare": 0.04132628543969245,
-    "userOpsPerTx": 0.014752638941879689,
-    "authorizationsPerTx": 0.0020348467506040952,
+    "batches": 12,
+    "txs": 36198,
+    "fetchedAt": "2026-12-16T14:41:45.480Z",
+    "txsPerBlob": 1005.5,
+    "bytesPerTx": 127.21385159401072,
+    "ecdsaSigBytesPerTx": 66.86281010000552,
+    "repeatShare": 0.413420630974087,
+    "topSenderShare": 0.06264066016504126,
+    "userOpsPerTx": 0.010718824244433394,
+    "authorizationsPerTx": 0.0010774075915796454,
     "compressorFit": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
      1.0,
      1.0,
      1.0,
      1.0
     ],
+    "rebuiltOverPosted": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T07:57:23.000Z",
+    "lastBatch": "2026-12-15T19:57:59.000Z",
     "compressor": "brotli q11",
     "inline": [
      [
-      0.01,
-      6825.147727272727,
-      6854.829545454545
+      0.10332062544891983,
+      6876.255347593583,
+      6919.92192513369
      ],
      [
-      0.1,
-      6844.422250316055,
-      6873.207332490519
-     ],
-     [
-      0.5,
-      6801.790703581407,
-      6827.9466598933195
+      0.500469639206586,
+      6828.505575182159,
+      6851.196566570987
      ],
      [
       1.0,
-      6793.17423375302,
-      6811.480478188986
+      6818.436681584618,
+      6832.492568650202
      ]
     ],
-    "aggDeltaPerTx": -43.903599135190134
+    "aggDeltaPerTx": -26.75719653019504
    },
-   "blobDerivedTxPerDay": 3618992.5535714286,
-   "signedTxPerDay": 5472020.357142857,
+   "blobDerivedTxPerDay": 5099896.0,
+   "signedTxPerDay": 4840471.0,
    "rpcSignedTxPerDay": 4406391.4284728365,
-   "blobBytesPerSignedTx": 131.26127942950293,
+   "blobBytesPerSignedTx": 136.2684449509149,
    "fullness": 0.9879936971211136,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -353,24 +411,30 @@
    "usableBytesPerBlob": 130048,
    "batchFormat": "Nitro, whole txs",
    "stateDiffs": false,
-   "blobsPerDay": 2390.785714285714,
+   "blobsPerDay": 1965.0,
    "batchInbox": "0x1c479675ad559dc151f6ec7ed3fbf8cee79582b6",
    "batchIntervalSec": 147.0196878480214,
    "txPerDay": 1289783.2857142857,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 103693.28571428571,
    "measured": {
-    "batches": 6,
-    "txs": 13904,
-    "fetchedAt": "2026-12-16T09:58:57.144Z",
-    "txsPerBlob": 772.4444444444445,
-    "bytesPerTx": 174.21950517836595,
-    "ecdsaSigBytesPerTx": 67.93627733026467,
-    "repeatShare": 0.6677215189873418,
-    "topSenderShare": 0.05790838375108038,
-    "userOpsPerTx": 0.014168584579976985,
-    "authorizationsPerTx": 0.002589182968929804,
+    "batches": 12,
+    "txs": 26336,
+    "fetchedAt": "2026-12-16T14:30:53.031Z",
+    "txsPerBlob": 731.5555555555555,
+    "bytesPerTx": 176.1866266707169,
+    "ecdsaSigBytesPerTx": 66.98579890643985,
+    "repeatShare": 0.5897630619684082,
+    "topSenderShare": 0.10853322847031066,
+    "userOpsPerTx": 0.022136998784933172,
+    "authorizationsPerTx": 0.017314702308626976,
     "compressorFit": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
      1.0,
      1.0,
      1.0,
@@ -378,41 +442,53 @@
      1.0,
      1.0
     ],
+    "rebuiltOverPosted": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T07:56:11.000Z",
+    "lastBatch": "2026-12-15T19:56:35.000Z",
     "compressor": "brotli q11",
     "inline": [
      [
-      0.01,
-      6773.0,
-      6889.9011627906975
+      0.1014960510328068,
+      6870.94126449682,
+      6937.283202394314
      ],
      [
-      0.1,
-      6785.057787174066,
-      6849.700493305145
-     ],
-     [
-      0.5,
-      6762.7975609756095,
-      6807.122525107604
+      0.5004556500607533,
+      6814.286646433991,
+      6847.1138846737485
      ],
      [
       1.0,
-      6765.484680667434,
-      6796.520066168009
+      6804.499202612394,
+      6827.5039489671935
      ]
     ],
-    "aggDeltaPerTx": -49.848029344073645
+    "aggDeltaPerTx": -32.567891859052246
    },
-   "blobDerivedTxPerDay": 1846749.1428571427,
-   "signedTxPerDay": 1921516.357142857,
+   "blobDerivedTxPerDay": 1437506.6666666667,
+   "signedTxPerDay": 1484406.7,
    "rpcSignedTxPerDay": 1444213.4046842004,
-   "blobBytesPerSignedTx": 161.8080946413266,
+   "blobBytesPerSignedTx": 172.15249702120047,
    "fullness": 0.9954271963209858,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -422,66 +498,84 @@
    "usableBytesPerBlob": 130044,
    "batchFormat": "OP span batch",
    "stateDiffs": false,
-   "blobsPerDay": 3891.5,
+   "blobsPerDay": 3804.1,
    "batchInbox": "0xff00000000000000000000000000000000000010",
    "batchIntervalSec": 100.962669930977,
    "txPerDay": 1691412.4285714286,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 14664.142857142857,
    "measured": {
-    "batches": 6,
-    "txs": 22541,
-    "fetchedAt": "2026-12-16T09:43:58.380Z",
-    "txsPerBlob": 751.3666666666667,
-    "bytesPerTx": 170.7624329000488,
-    "ecdsaSigBytesPerTx": 64.07031631249723,
-    "repeatShare": 0.9177498780000888,
-    "topSenderShare": 0.33033903216459,
-    "userOpsPerTx": 0.0020407257885630627,
-    "authorizationsPerTx": 0.0005323632491903642,
+    "batches": 12,
+    "txs": 33355,
+    "fetchedAt": "2026-12-16T14:11:00.607Z",
+    "txsPerBlob": 555.9166666666666,
+    "bytesPerTx": 227.13880977364713,
+    "ecdsaSigBytesPerTx": 63.92669764652975,
+    "repeatShare": 0.9190226352870634,
+    "topSenderShare": 0.35502958579881655,
+    "userOpsPerTx": 0.002038674861340129,
+    "authorizationsPerTx": 0.0006295907660020986,
     "compressorFit": [
-     1.0012986732889249,
-     1.000332268328772,
-     1.0002988189683468,
-     0.999730042005464,
-     1.0024700685359216,
-     1.0024011884481348
+     1.002157734538095,
+     1.0,
+     1.0029113318477672,
+     1.000508772986832,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
     ],
+    "rebuiltOverPosted": [
+     1.002157734538095,
+     1,
+     1.0029113318477672,
+     1.000508772986832,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T07:48:59.000Z",
+    "lastBatch": "2026-12-15T19:55:11.000Z",
     "compressor": "brotli q9",
     "inline": [
      [
-      0.01,
-      6413.492607526881,
-      6636.495967741936
+      0.13092489881576974,
+      6494.01740325166,
+      6673.038699335929
      ],
      [
-      0.1,
-      6458.663655316192,
-      6658.521542738013
-     ],
-     [
-      0.5,
-      6539.505586592179,
-      6697.617657017098
+      0.5947234297706491,
+      6536.425215506377,
+      6693.088168573877
      ],
      [
       1.0,
-      6591.742070005767,
-      6720.341023024711
+      6581.316294408634,
+      6714.25261579973
      ]
     ],
-    "aggDeltaPerTx": -59.968768022714166
+    "aggDeltaPerTx": -57.9698695847699
    },
-   "blobDerivedTxPerDay": 2923943.3833333333,
-   "signedTxPerDay": 1811979.2142857143,
+   "blobDerivedTxPerDay": 2114762.5916666663,
+   "signedTxPerDay": 1739919.7,
    "rpcSignedTxPerDay": 1855650.0000000002,
-   "blobBytesPerSignedTx": 279.28920045558704,
+   "blobBytesPerSignedTx": 284.323684822926,
    "fullness": 0.9867635202905628,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -491,22 +585,22 @@
    "usableBytesPerBlob": 130044,
    "batchFormat": "OP span batch",
    "stateDiffs": false,
-   "blobsPerDay": 816.0714285714286,
+   "blobsPerDay": 771.5,
    "batchInbox": "0xff00000000000000000000000000000000000480",
    "batchIntervalSec": 564.9012073190299,
    "txPerDay": 306838.71428571426,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 2031.5714285714287,
    "measured": {
-    "batches": 6,
-    "txs": 13085,
-    "fetchedAt": "2026-12-16T09:48:23.459Z",
-    "txsPerBlob": 436.1666666666667,
-    "bytesPerTx": 297.38097057699656,
-    "ecdsaSigBytesPerTx": 63.955215896064196,
-    "repeatShare": 0.7849445930454719,
-    "topSenderShare": 0.18075471698113207,
-    "userOpsPerTx": 0.558043561329767,
+    "batches": 12,
+    "txs": 25354,
+    "fetchedAt": "2026-12-16T14:55:30.436Z",
+    "txsPerBlob": 422.56666666666666,
+    "bytesPerTx": 306.9815808156504,
+    "ecdsaSigBytesPerTx": 64.01408061844285,
+    "repeatShare": 0.9271515342746707,
+    "topSenderShare": 0.2447171097477846,
+    "userOpsPerTx": 0.636862033604165,
     "authorizationsPerTx": 0.0,
     "compressorFit": [
      1.0,
@@ -514,43 +608,61 @@
      1.0,
      1.0,
      1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
      1.0
     ],
+    "rebuiltOverPosted": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T08:19:35.000Z",
+    "lastBatch": "2026-12-15T20:09:23.000Z",
     "compressor": "brotli q10",
     "inline": [
      [
-      0.01,
-      6479.353135313531,
-      6655.498349834984
+      0.12274197365307249,
+      6485.116966580977,
+      6667.0077120822625
      ],
      [
-      0.1,
-      6511.05515898767,
-      6672.854639844257
-     ],
-     [
-      0.5,
-      6589.921208440868,
-      6711.677850311219
+      0.5258736294075885,
+      6554.651241281032,
+      6702.268506712668
      ],
      [
       1.0,
-      6630.919296904853,
-      6730.264195643867
+      6605.957087639032,
+      6726.977597223317
      ]
     ],
-    "aggDeltaPerTx": -55.20244554833779
+    "aggDeltaPerTx": -57.62676500749389
    },
-   "blobDerivedTxPerDay": 355943.1547619048,
-   "signedTxPerDay": 351138.5,
+   "blobDerivedTxPerDay": 326010.18333333335,
+   "signedTxPerDay": 308828.0,
    "rpcSignedTxPerDay": 363750,
-   "blobBytesPerSignedTx": 302.23172012508695,
+   "blobBytesPerSignedTx": 324.8699794060124,
    "fullness": 0.9830004317047938,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -560,66 +672,84 @@
    "usableBytesPerBlob": 130044,
    "batchFormat": "OP span batch",
    "stateDiffs": false,
-   "blobsPerDay": 1223.7857142857142,
+   "blobsPerDay": 1205.2,
    "batchInbox": "0x005969bf0ecbf6edb6c47e5e94693b1c3651be97",
    "batchIntervalSec": 229.1237587007189,
    "txPerDay": 1037949.1428571428,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 7641.142857142857,
    "measured": {
-    "batches": 6,
-    "txs": 21154,
-    "fetchedAt": "2026-12-16T09:46:43.057Z",
-    "txsPerBlob": 961.5454545454545,
-    "bytesPerTx": 117.71598752009076,
-    "ecdsaSigBytesPerTx": 64.19367495509124,
-    "repeatShare": 0.9385459014843528,
-    "topSenderShare": 0.3015277405521308,
-    "userOpsPerTx": 0.002316346790205162,
-    "authorizationsPerTx": 0.0003781790677885979,
+    "batches": 12,
+    "txs": 33346,
+    "fetchedAt": "2026-12-16T14:52:37.913Z",
+    "txsPerBlob": 833.65,
+    "bytesPerTx": 130.42038025550292,
+    "ecdsaSigBytesPerTx": 64.01100581778924,
+    "repeatShare": 0.9410723924908535,
+    "topSenderShare": 0.3645799545896854,
+    "userOpsPerTx": 0.0029388832243747377,
+    "authorizationsPerTx": 0.0005997720866070893,
     "compressorFit": [
-     1.0012684661261335,
+     1.0010830314780574,
+     1.000898435675928,
      1.0,
-     1.0007543773062848,
-     1.0007617962107909,
-     1.001907582640998,
-     1.0008889212132968
+     1.0009368098068572,
+     1.0,
+     1.0,
+     0.999969428893517,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0
     ],
+    "rebuiltOverPosted": [
+     1.0010830314780574,
+     1.000898435675928,
+     1,
+     1.0009368098068572,
+     1,
+     1,
+     0.999969428893517,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T08:31:35.000Z",
+    "lastBatch": "2026-12-15T20:32:47.000Z",
     "compressor": "brotli q9",
     "inline": [
      [
-      0.01,
-      6572.316504854369,
-      6748.291262135922
+      0.16301805313980688,
+      6550.741353936718,
+      6736.450515084621
      ],
      [
-      0.1,
-      6593.055458515284,
-      6749.350655021834
-     ],
-     [
-      0.5,
-      6614.734287987271,
-      6742.769733934411
+      0.5569183710190128,
+      6604.954337407787,
+      6744.71116256529
      ],
      [
       1.0,
-      6654.778528883427,
-      6751.761794459677
+      6621.888142505848,
+      6743.889432015834
      ]
     ],
-    "aggDeltaPerTx": -58.42105511959913
+    "aggDeltaPerTx": -55.74818568943801
    },
-   "blobDerivedTxPerDay": 1176725.5909090908,
-   "signedTxPerDay": 988940.1428571428,
+   "blobDerivedTxPerDay": 1004714.98,
+   "signedTxPerDay": 1045125.2,
    "rpcSignedTxPerDay": 1331400,
-   "blobBytesPerSignedTx": 160.92580585189253,
+   "blobBytesPerSignedTx": 149.96196513106756,
    "fullness": 0.9634895058867811,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -629,66 +759,84 @@
    "usableBytesPerBlob": 130044,
    "batchFormat": "OP span batch",
    "stateDiffs": false,
-   "blobsPerDay": 850.5714285714286,
+   "blobsPerDay": 773.5,
    "batchInbox": "0xff00000000000000000000000000000000000130",
    "batchIntervalSec": 482.913950754386,
    "txPerDay": 1176147.2857142857,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 2252.5714285714284,
    "measured": {
-    "batches": 6,
-    "txs": 48259,
-    "fetchedAt": "2026-12-16T09:48:24.487Z",
-    "txsPerBlob": 1608.6333333333334,
-    "bytesPerTx": 76.82411570898692,
-    "ecdsaSigBytesPerTx": 64.27393853996146,
-    "repeatShare": 0.9753206655753331,
-    "topSenderShare": 0.07854228486646884,
-    "userOpsPerTx": 0.00018649371101763402,
-    "authorizationsPerTx": 2.072152344640378e-05,
+    "batches": 12,
+    "txs": 83078,
+    "fetchedAt": "2026-12-16T15:02:47.546Z",
+    "txsPerBlob": 1510.509090909091,
+    "bytesPerTx": 76.7648595295987,
+    "ecdsaSigBytesPerTx": 64.14411757625363,
+    "repeatShare": 0.9775151062856593,
+    "topSenderShare": 0.0972385428907168,
+    "userOpsPerTx": 0.00038518019210862084,
+    "authorizationsPerTx": 7.22212860203664e-05,
     "compressorFit": [
-     1.0004717591874461,
-     1.0009984958391729,
+     1.0019490121611248,
      1.0,
-     0.9999800798400013,
      1.0,
-     1.0013152749635634
+     0.9997126192372425,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0000077340617102
     ],
+    "rebuiltOverPosted": [
+     1.0019490121611248,
+     1,
+     1,
+     0.9997126192372425,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1.0000077340617102
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T08:24:23.000Z",
+    "lastBatch": "2026-12-15T20:18:35.000Z",
     "compressor": "brotli q9",
     "inline": [
      [
-      0.01,
-      6508.493203883495,
-      6691.585436893204
+      0.11625219673078312,
+      6506.386311865811,
+      6690.369227583351
      ],
      [
-      0.1,
-      6504.1669547182855,
-      6688.325267888005
-     ],
-     [
-      0.5,
-      6551.520294164925,
-      6710.159660826233
+      0.5245793110089314,
+      6569.866042541475,
+      6717.495927124205
      ],
      [
       1.0,
-      6588.916699475745,
-      6723.139766675646
+      6607.538349502876,
+      6732.775295505428
      ]
     ],
-    "aggDeltaPerTx": -61.67463063884457
+    "aggDeltaPerTx": -59.428849996388934
    },
-   "blobDerivedTxPerDay": 1368257.5523809525,
-   "signedTxPerDay": 1304151.142857143,
+   "blobDerivedTxPerDay": 1168378.7818181817,
+   "signedTxPerDay": 1202507.0,
    "rpcSignedTxPerDay": 1426199.9999999998,
-   "blobBytesPerSignedTx": 84.81510096660574,
+   "blobBytesPerSignedTx": 83.64943738373249,
    "fullness": 0.9662749051607002,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -698,24 +846,30 @@
    "usableBytesPerBlob": 130044,
    "batchFormat": "OP span batch",
    "stateDiffs": false,
-   "blobsPerDay": 2514.214285714286,
+   "blobsPerDay": 2647.8,
    "batchInbox": "0x002bde9b0c0857aee2cffdea6b8723eaf5989449",
    "batchIntervalSec": 127.73130019953598,
    "txPerDay": null,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": null,
    "measured": {
-    "batches": 6,
-    "txs": 24674,
-    "fetchedAt": "2026-12-16T09:51:36.180Z",
-    "txsPerBlob": 1028.0833333333333,
-    "bytesPerTx": 126.17151657615304,
-    "ecdsaSigBytesPerTx": 64.020588473697,
-    "repeatShare": 0.9260760314501094,
-    "topSenderShare": 0.06339853876973839,
-    "userOpsPerTx": 0.07246494285482695,
-    "authorizationsPerTx": 0.00012158547458863581,
+    "batches": 12,
+    "txs": 51073,
+    "fetchedAt": "2026-12-16T15:02:25.905Z",
+    "txsPerBlob": 1064.0208333333333,
+    "bytesPerTx": 120.4454799992168,
+    "ecdsaSigBytesPerTx": 64.00246705695768,
+    "repeatShare": 0.9299629941456347,
+    "topSenderShare": 0.07962245885769603,
+    "userOpsPerTx": 0.07925909972000862,
+    "authorizationsPerTx": 0.00015663853699606446,
     "compressorFit": [
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
+     1.0,
      1.0,
      1.0,
      1.0,
@@ -723,41 +877,53 @@
      1.0,
      1.0
     ],
+    "rebuiltOverPosted": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "spanDays": 18,
+    "firstBatch": "2026-11-29T08:35:59.000Z",
+    "lastBatch": "2026-12-15T20:35:59.000Z",
     "compressor": "brotli q10",
     "inline": [
      [
-      0.01,
-      6478.127946127946,
-      6654.19191919192
+      0.10872672449239323,
+      6529.832162794885,
+      6690.13974428237
      ],
      [
-      0.1,
-      6540.8528974739975,
-      6692.883358098068
-     ],
-     [
-      0.5,
-      6617.576715374841,
-      6727.018503811944
+      0.5106612104242947,
+      6625.926114796212,
+      6736.814731030252
      ],
      [
       1.0,
-      6667.976007133015,
-      6746.446016049283
+      6677.34985217238,
+      6757.695807961154
      ]
     ],
-    "aggDeltaPerTx": -59.576801491448485
+    "aggDeltaPerTx": -56.62001448906467
    },
-   "blobDerivedTxPerDay": 2584821.8035714286,
-   "signedTxPerDay": 2619267.8571428573,
+   "blobDerivedTxPerDay": 2817314.3625,
+   "signedTxPerDay": 2745720.0,
    "rpcSignedTxPerDay": 2085600,
-   "blobBytesPerSignedTx": 124.82819642893666,
+   "blobBytesPerSignedTx": 125.40626983086405,
    "fullness": 0.8127769143528026,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "none",
     "userSigned": "assumed",
-    "signedTx": "X Layer RPC (Alchemy), 576 blocks per day, 14 d"
+    "signedTx": "X Layer RPC (Alchemy), 576 blocks per day, 10 d"
    }
   },
   {
@@ -771,12 +937,12 @@
    "txPerDay": 19278.0,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 3740.0,
-   "signedTxPerDay": 0.0,
+   "signedTxPerDay": 19278.0,
    "sources": {
     "blobs": "none",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "growthepie, 7 d (no batch decoded)"
    }
   },
   {
@@ -824,20 +990,20 @@
    "usableBytesPerBlob": 126976,
    "batchFormat": null,
    "stateDiffs": false,
-   "blobsPerDay": 24.785714285714285,
+   "blobsPerDay": 23.0,
    "batchInbox": "0xa13baf47339d63b743e7da8741db5456dac1e556",
    "batchIntervalSec": 5659.570974261683,
    "txPerDay": 20147.571428571428,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 7959.285714285715,
-   "signedTxPerDay": 19624.285714285714,
-   "blobBytesPerSignedTx": 160.37225012739316,
+   "signedTxPerDay": 19106.0,
+   "blobBytesPerSignedTx": 152.8550193656443,
    "fullness": 0.8306993745598868,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -847,20 +1013,20 @@
    "usableBytesPerBlob": 126976,
    "batchFormat": null,
    "stateDiffs": false,
-   "blobsPerDay": 28.714285714285715,
+   "blobsPerDay": 25.2,
    "batchInbox": "0xd19d4b5d358258f05d7b411e21a1460d11b0876f",
    "batchIntervalSec": 11645.655658576925,
    "txPerDay": 20710.0,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 8121.714285714285,
-   "signedTxPerDay": 30129.214285714286,
-   "blobBytesPerSignedTx": 121.01295135950159,
+   "signedTxPerDay": 25608.9,
+   "blobBytesPerSignedTx": 124.94856085189132,
    "fullness": 0.943685344204226,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   },
   {
@@ -870,7 +1036,7 @@
    "usableBytesPerBlob": 126976,
    "batchFormat": null,
    "stateDiffs": true,
-   "blobsPerDay": 77.28571428571429,
+   "blobsPerDay": 77.7,
    "batchInbox": "0xc662c410c0ecf747543f5ba90660f6abebd9c8c4",
    "batchIntervalSec": 2544.428967420168,
    "txPerDay": 194552.7142857143,
@@ -879,7 +1045,7 @@
    "signedTxPerDay": 194552.7142857143,
    "fullness": 0.9999912661662338,
    "sources": {
-    "blobs": "Dune, 14 d",
+    "blobs": "Dune, 10 d",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
     "signedTx": "growthepie, 7 d (no batch decoded)"
@@ -896,12 +1062,12 @@
    "txPerDay": 13094.714285714286,
    "userSignedShare": 1.0,
    "activeAddressesPerDay": 1967.0,
-   "signedTxPerDay": 19157.571428571428,
+   "signedTxPerDay": 14977.4,
    "sources": {
     "blobs": "none",
     "tx": "growthepie, 7 d",
     "userSigned": "assumed",
-    "signedTx": "Dune, 14 d"
+    "signedTx": "Dune, 10 d"
    }
   }
  ],
@@ -5364,191 +5530,7 @@
      0,
      0
     ],
-    "signedTx": [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0
-    ]
+    "signedTx": null
    },
    "scroll": {
     "blobs": [

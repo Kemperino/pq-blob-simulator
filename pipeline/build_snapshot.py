@@ -29,8 +29,9 @@ def dune_csv(name):
     return [{c: (v if c == "day" else float(v)) for c, v in zip(cols, l.split(","))} for l in lines[1:]]
 
 
-# The page's default data window: averages over the last WINDOW_DAYS days of Dune history.
-WINDOW_DAYS = 14
+# The page's default data window: averages over the last WINDOW_DAYS days of Dune history. 10 days (from 6 December)
+# leave out the unlabeled OP Stack chain that posted 7,000 to 23,000 blobs a day until 4 December and then stopped.
+WINDOW_DAYS = 10
 
 
 def batch_measurement(key):
@@ -40,12 +41,15 @@ def batch_measurement(key):
         return None
     bs = d["batches"]
     txs = sum(b["txs"] for b in bs)
-    shares = sorted(float(s) for s in bs[0]["inline"])
+    # The 1% point is left out: batches that already fill their channel spill into a second channel at ~1% PQ, and
+    # that channel's start-up cost lands on only ~50 PQ transactions. From 10% the measured cost is per signature.
+    shares = sorted(float(s) for s in bs[0]["inline"] if float(s) >= 0.05)
     inline = []
     for s in shares:
         k = next(k for k in bs[0]["inline"] if float(k) == s)
         pq = sum(b["inline"][k]["pqTxs"] for b in bs)
-        inline.append([s,
+        # x: the PQ share the batches actually reached (whole accounts adopt, so it can overshoot the target).
+        inline.append([pq / txs,
                        sum(b["inline"][k]["addedPerPqTx"] * b["inline"][k]["pqTxs"] for b in bs) / pq,
                        sum(b["inline"][k]["addedPerPqTxAutomated"] * b["inline"][k]["pqTxs"] for b in bs) / pq])
     return {
@@ -58,6 +62,8 @@ def batch_measurement(key):
         "userOpsPerTx": sum(b["userOps"] for b in bs) / txs,
         "authorizationsPerTx": sum(b["authorizations"] for b in bs) / txs,
         "compressorFit": [b["compressor"]["oneShotBytes"] / b["postedBytes"] for b in bs],
+        "rebuiltOverPosted": [b["compressor"].get("rebuiltOverPosted") for b in bs],
+        "spanDays": d.get("spanDays"), "firstBatch": min((b.get("time") or "") for b in bs) or None, "lastBatch": max((b.get("time") or "") for b in bs) or None,
         "compressor": f"brotli q{bs[0]['compressor']['quality']}",
         "inline": inline,
         "aggDeltaPerTx": sum(b["aggregatedDeltaPerTx"] * b["txs"] for b in bs) / txs,
@@ -118,11 +124,12 @@ def main():
             sources.append({"name": name, "what": what, "window": f"{rows[0]['day']} to {rows[-1]['day']}, defaults use the last {WINDOW_DAYS} days"})
 
     def recent_avg(rows):
-        """Per-column average over the last WINDOW_DAYS days, ignoring days before a chain first appears."""
+        """Per-column average over the last WINDOW_DAYS days. A column that is zero on every day of the history
+        means Dune has no data for that chain, so it is left out (treated as missing, not as zero)."""
         if not rows:
             return {}
         tail = rows[-WINDOW_DAYS:]
-        return {c: sum(r[c] for r in tail) / len(tail) for c in tail[0] if c != "day"}
+        return {c: sum(r[c] for r in tail) / len(tail) for c in tail[0] if c != "day" and any(r[c] for r in rows)}
 
     dune_txs = recent_avg(dune_tx)
     dune_blob_counts = recent_avg(dune_blobs)
@@ -231,7 +238,7 @@ def main():
             "excessP50": [net_by_day[d]["excess_p50"] for d in days],
             "excessP99": [net_by_day[d]["excess_p99"] for d in days],
             "chains": {c["key"]: {"blobs": [blobs_by_day[d].get(c["key"], 0) for d in days],
-                                  "signedTx": [by_day[d].get(c["dune"], 0) for d in days] if c["dune"] in by_day[days[0]] else None}
+                                  "signedTx": [by_day[d].get(c["dune"], 0) for d in days] if c["dune"] in dune_txs else None}
                        for c in chains if c["key"] in blobs_by_day[days[0]] or c["dune"] in by_day[days[0]]},
         }
     # Hourly blocks, blobs, mean blob fee and median base fee for the in-page replay (pipeline/blobs/feehistory.mjs).
@@ -246,8 +253,18 @@ def main():
                              "fee": [r[3] for r in rows], "baseFee": [r[5] for r in rows]}
         sources.append({"name": "Ethereum blocks (Alchemy)", "what": f"blob fee, base fee and blobs of all {hourly['blocks']:,} blocks, aggregated per hour",
                         "window": f"{len(rows)} hours", "fetchedAt": hourly["fetchedAt"]})
+    # Average measured costs, weighted by signed transactions, for chains without decoded batches (Scroll, Linea).
+    measured_rows = [r for r in out_chains if r.get("measured") and r.get("signedTxPerDay")]
+    fallback = None
+    if measured_rows:
+        w = sum(r["signedTxPerDay"] for r in measured_rows)
+        pts = len(measured_rows[0]["measured"]["inline"])
+        fallback = {
+            "inline": [[sum(r["measured"]["inline"][i][j] * r["signedTxPerDay"] for r in measured_rows) / w for j in range(3)] for i in range(pts)],
+            "aggDeltaPerTx": sum(r["measured"]["aggDeltaPerTx"] * r["signedTxPerDay"] for r in measured_rows) / w,
+        }
     snap = {"generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "dune": dune_tx is not None,
-            "windowDays": WINDOW_DAYS, "sources": sources, "network": net, "chains": out_chains, "history": history}
+            "windowDays": WINDOW_DAYS, "fallback": fallback, "sources": sources, "network": net, "chains": out_chains, "history": history}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(snap, open(OUT, "w"), indent=1)
     print(f"wrote site/data/snapshot.json: {len(out_chains)} chains, {net['baselineBlobsPerBlock']:.2f} blobs/block baseline")

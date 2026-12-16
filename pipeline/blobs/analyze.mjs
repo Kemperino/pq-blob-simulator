@@ -55,21 +55,17 @@ async function blobscan(url, ok) {
   }
 }
 
-// `count` groups of `perGroup` consecutive blob transactions, spread evenly over the last `spanDays` days: batch
-// contents change over the day and between days (OP Mainnet swings from a few large-calldata transactions to
-// thousands of small ones). Blobscan keeps blob data past the ~18 days nodes keep it.
+// `count` groups of `perGroup` consecutive blob transactions, spread evenly in time over the last `spanDays` days:
+// group k is the newest `perGroup` blob transactions before now - spanDays * (k + 0.5) / count. Batch contents change
+// over the day and between days (OP Mainnet swings from a few large-calldata transactions to thousands of small
+// ones). Blobscan keeps blob data past the ~18 days nodes keep it.
 async function blobTxs(rollup, count, perGroup, spanDays) {
-  const page = async (p) => (await blobscan(`https://api.blobscan.com/transactions?rollups=${rollup}&ps=25&p=${p}`, (r) => Array.isArray(r.transactions))).transactions;
-  const first = await page(1);
-  // Blob transactions per day from the spacing of the first page.
-  const t = (x) => Date.parse(x.blockTimestamp);
-  const perDay = (first.length - 1) / ((t(first[0]) - t(first.at(-1))) / 86400000);
-  const groups = [];
+  const now = Date.now(), groups = [];
   for (let k = 0; k < count; k++) {
-    const idx = Math.floor((k * perDay * spanDays) / count);
-    const txs = idx === 0 ? first : await page(Math.floor(idx / 25) + 1);
-    const at = idx % 25;
-    groups.push(txs.slice(at, at + perGroup).length === perGroup ? txs.slice(at, at + perGroup) : txs.slice(-perGroup));
+    const end = new Date(now - (spanDays * 86400000 * (k + 0.5)) / count).toISOString();
+    const url = `https://api.blobscan.com/transactions?rollups=${rollup}&ps=${perGroup}&endDate=${end}`;
+    const txs = (await blobscan(url, (r) => Array.isArray(r.transactions))).transactions;
+    if (txs.length) groups.push(txs.reverse()); // oldest first, so a channel's frames come in order
   }
   return groups;
 }
@@ -193,33 +189,35 @@ function describe(r) {
 }
 
 // Rebuilds the batch with each transaction's signature replaced by replace(tx) (or kept, when it returns null).
+// Returns the bytes and, per transaction (and a final entry for the bytes after the last signature), its length and
+// how many of those bytes are new proof-frame bytes.
 function rebuild(batch, replace) {
-  const parts = [];
+  const parts = [], pieces = [];
   let p = 0;
-  const sizes = [];
   for (const t of batch.txs) {
     parts.push(batch.raw.subarray(p, t.start));
     const r = replace(t);
     parts.push(r ?? batch.raw.subarray(t.start, t.end));
-    sizes.push(t.start - p + (r ? r.length : t.end - t.start));
+    pieces.push({ len: t.start - p + (r ? r.length : t.end - t.start), fresh: r ? r.length : 0 });
     p = t.end;
   }
   parts.push(batch.raw.subarray(p));
-  return { buf: Buffer.concat(parts), sizes };
+  pieces.push({ len: batch.raw.length - p, fresh: 0 });
+  return { buf: Buffer.concat(parts), pieces };
 }
 
-// Compressed size of a rebuilt batch split into channels of at most `cap` compressed bytes, as a batcher would.
-function channelled({ buf, sizes }, cap, [q, w], ratio) {
+// Compressed size of a rebuilt batch split into channels of at most `cap` compressed bytes, as a batcher would. The
+// batcher's size estimate counts new proof-frame bytes as incompressible (signatures are hash output) and the rest
+// at the batch's own compression ratio.
+function channelled({ buf, pieces }, cap, [q, w], ratio) {
   let total = 0, start = 0, end = 0, est = 0;
   const flush = () => { if (end > start) total += L.brotli(buf.subarray(start, end), q, w); start = end; est = 0; };
-  for (const s of sizes) {
-    // A signature-sized piece barely compresses; the rest compresses like today's batch.
-    const e = s > 1000 ? s : s * ratio;
+  for (const { len, fresh } of pieces) {
+    const e = fresh + (len - fresh) * ratio;
     if (est + e > cap && est > 0) flush();
-    end += s;
+    end += len;
     est += e;
   }
-  end = buf.length;
   flush();
   return total;
 }
@@ -263,14 +261,16 @@ async function analyze(name, nBatches, spanDays) {
       const standard = channelled(rebuild(b, (t) => (pq.has(t.from) ? L.proofFrame(t.from, next(t), 10) : null)), cap, best.s, ratio);
       msg.clear();
       const automated = channelled(rebuild(b, (t) => (pq.has(t.from) ? L.proofFrame(t.from, next(t), 20) : null)), cap, best.s, ratio);
-      inline[share] = { pqTxs: covered, addedPerPqTx: (standard - c0) / covered, addedPerPqTxAutomated: (automated - c0) / covered };
+      // Whole accounts adopt, so the share reached can overshoot the target share when one sender is large.
+      inline[share] = { pqTxs: covered, actualShare: covered / n, addedPerPqTx: (standard - c0) / covered, addedPerPqTxAutomated: (automated - c0) / covered };
     }
     const agg = channelled(rebuild(b, (t) => L.strippedProofFrame(t.from)), cap, best.s, ratio);
+    // Everything replaced: the aggregated frame for every transaction, as a sanity bound on the frame overhead.
     const types = {};
     for (const t of b.txs) types[t.type] = (types[t.type] || 0) + 1;
     const r = {
       batch: b.id, time: b.time, blobs: b.blobs, txs: n, rawBytes: b.raw.length, postedBytes: b.compressedSize,
-      compressor: { quality: best.s[0], lgwin: best.s[1], oneShotBytes: best.size, recompressedBytes: c0 },
+      compressor: { quality: best.s[0], lgwin: best.s[1], oneShotBytes: best.size, recompressedBytes: c0, rebuiltOverPosted: c0 / b.compressedSize },
       senders: bySender.size, repeatShare: 1 - bySender.size / n,
       topSenderShare: Math.max(...bySender.values()) / n,
       userOps: b.txs.reduce((a, t) => a + t.userOps, 0), entryPointTxs: b.txs.filter((t) => ENTRYPOINTS.has(t.to)).length,
@@ -278,7 +278,7 @@ async function analyze(name, nBatches, spanDays) {
       ecdsaSigBytesPerTx: (c0 - noSig) / n, bytesPerTx: c0 / n,
       inline, aggregatedDeltaPerTx: (agg - c0) / n,
     };
-    console.log(name, JSON.stringify({ txs: n, blobs: b.blobs, B_per_tx: r.bytesPerTx.toFixed(0), sig: r.ecdsaSigBytesPerTx.toFixed(1), repeat: r.repeatShare.toFixed(2), inline100: inline[1].addedPerPqTx.toFixed(0), inline10: inline[0.1].addedPerPqTx.toFixed(0), agg: r.aggregatedDeltaPerTx.toFixed(1), q: best.s[0], fit: (best.size / b.compressedSize).toFixed(3) }));
+    console.log(name, JSON.stringify({ txs: n, blobs: b.blobs, B_per_tx: r.bytesPerTx.toFixed(0), sig: r.ecdsaSigBytesPerTx.toFixed(1), repeat: r.repeatShare.toFixed(2), inline100: inline[1].addedPerPqTx.toFixed(0), inline10: inline[0.1].addedPerPqTx.toFixed(0), agg: r.aggregatedDeltaPerTx.toFixed(1), q: best.s[0], fit: (best.size / b.compressedSize).toFixed(3), rebuilt: (c0 / b.compressedSize).toFixed(3) }));
     results.push(r);
   }
   mkdirSync(OUT, { recursive: true });

@@ -300,15 +300,31 @@ export function syntheticSignature(key, msgId, kept = 10) {
 export const publicKey = (key) => bytes(LS.PK, "pk", key);
 export const keyHash = (key) => bytes(32, "pkhash", key);
 
-// The bytes a leanSPHINCS proof frame (EIP-8141) puts in a transaction in place of an ECDSA signature: the
-// verifier address, the claim (key hash, zero msg = the signature hash) and the proof (public key, signature),
-// with a 12-byte frame header (mode, flags, limits, value, RLP lengths) that is the same for every transaction.
-const VERIFIER = Buffer.from("00000000000000000000000000000000000081a3", "hex");
-const FRAME_HEADER = Buffer.from("f91b0c03000083005308801b", "hex");
-export function proofFrame(key, msgId, kept = 10) {
-  return Buffer.concat([FRAME_HEADER, VERIFIER, keyHash(key), Buffer.alloc(32), publicKey(key), syntheticSignature(key, msgId, kept)]);
+// RLP encoding of byte strings, unsigned integers and lists.
+export function rlp(x) {
+  const len = (n, off) => (n < 56 ? Buffer.from([off + n]) : (() => { const b = Buffer.from(n.toString(16).padStart(Math.ceil(n.toString(16).length / 2) * 2, "0"), "hex"); return Buffer.concat([Buffer.from([off + 55 + b.length]), b]); })());
+  if (Array.isArray(x)) { const body = Buffer.concat(x.map(rlp)); return Buffer.concat([len(body.length, 0xc0), body]); }
+  if (typeof x === "number") x = x === 0 ? Buffer.alloc(0) : Buffer.from(x.toString(16).padStart(Math.ceil(x.toString(16).length / 2) * 2, "0"), "hex");
+  if (x.length === 1 && x[0] < 0x80) return x;
+  return Buffer.concat([len(x.length, 0x80), x]);
 }
-// Under EIP-8288 aggregation the block keeps the claim and the proof length (EIP PR #12787); the proof leaves.
+
+// What a PQ transaction carries in place of today's ECDSA signature, under EIP-8141 (frame transactions, PROOF
+// frames): the explicit 20-byte sender (an ECDSA transaction recovers it), a leanSPHINCS PROOF frame
+// [mode 3, flags 0, target LEANSPHINCS_VERIFIER, [execution gas, 0], 0, key hash || zero msg || pk || signature]
+// and the sender's VERIFY frame [mode 1, approve flags, target = sender (empty), [gas, 0], 0, empty]. The rest of the
+// transaction (nonce, fees, recipient, value, calldata) stays as it is in today's batch.
+const VERIFIER = Buffer.from("00000000000000000000000000000000000081a3", "hex");
+const VERIFY_FRAME = rlp([1, 3, Buffer.alloc(0), [30000, 0], 0, Buffer.alloc(0)]);
+const PROOF_GAS = 21200 + 575;
+const senderBytes = (key) => (/^0x[0-9a-f]{40}$/.test(key) ? Buffer.from(key.slice(2), "hex") : bytes(20, "sender", key));
+export function proofFrame(key, msgId, kept = 10) {
+  const data = Buffer.concat([keyHash(key), Buffer.alloc(32), publicKey(key), syntheticSignature(key, msgId, kept)]);
+  return Buffer.concat([senderBytes(key), rlp([3, 0, VERIFIER, [PROOF_GAS, 0], 0, data]), VERIFY_FRAME]);
+}
+// Under EIP-8288 aggregation the block keeps each PROOF frame's claim and its proof's length (EIP PR #12787, the
+// elided form of EIP-8141's signature hash); the proof leaves the block.
 export function strippedProofFrame(key) {
-  return Buffer.concat([FRAME_HEADER, VERIFIER, keyHash(key), Buffer.alloc(32), Buffer.from([0x82, 0x1a, 0xbc])]);
+  const data = rlp([Buffer.concat([keyHash(key), Buffer.alloc(32)]), LS.PK + LS.SIG]);
+  return Buffer.concat([senderBytes(key), rlp([3, 0, VERIFIER, [PROOF_GAS, 0], 0, data]), VERIFY_FRAME]);
 }
