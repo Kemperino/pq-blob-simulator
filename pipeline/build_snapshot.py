@@ -19,14 +19,18 @@ def load(name):
     return json.load(open(path)) if os.path.exists(path) else None
 
 
-def dune_rows(name):
-    """Rows of a saved Dune result: either a bare list or Dune's {"result": {"rows": [...]}} shape."""
-    d = load(os.path.join("dune", name))
-    if d is None:
+def dune_csv(name):
+    """A wide Dune result saved as data/raw/dune/<name>.csv: one row per day, a `day` column, numbers elsewhere."""
+    path = os.path.join(RAW, "dune", f"{name}.csv")
+    if not os.path.exists(path):
         return None
-    if isinstance(d, dict):
-        d = d.get("rows") or d.get("result", {}).get("rows") or []
-    return d
+    lines = [l for l in open(path).read().splitlines() if l and not l.startswith("#")]
+    cols = lines[0].split(",")
+    return [{c: (v if c == "day" else float(v)) for c, v in zip(cols, l.split(","))} for l in lines[1:]]
+
+
+# The page's default data window: averages over the last WINDOW_DAYS days of Dune history.
+WINDOW_DAYS = 14
 
 
 def batch_measurement(key):
@@ -64,9 +68,9 @@ def main():
     chains = json.load(open(os.path.join(ROOT, "pipeline", "chains.json")))["chains"]
     gp, bs, rpc, price = load("growthepie.json"), load("blobscan.json"), load("rpc.json"), load("price.json")
     txcounts = load("txcounts.json")
-    dune_tx = dune_rows("chain_daily_tx.json")
-    dune_blobs = dune_rows("blob_submitters_daily.json")
-    dune_blocks = dune_rows("blocks_daily.json")
+    dune_tx = dune_csv("tx_daily")
+    dune_blobs = dune_csv("blobs_daily")
+    dune_net = dune_csv("network_daily")
 
     sources = []
     if gp:
@@ -85,19 +89,21 @@ def main():
         sources.append({"name": "L2 RPCs", "what": f"signed transactions per day on {len(txcounts)} chains, from blocks sampled over 24 h"})
     if price:
         sources.append({"name": "CoinGecko", "what": "ETH price", "fetchedAt": price["fetchedAt"]})
-    for name, rows in [("Dune: transactions", dune_tx), ("Dune: blobs", dune_blobs), ("Dune: blocks", dune_blocks)]:
-        if rows is not None:
-            sources.append({"name": name, "what": "overrides public data", "rows": len(rows)})
+    for name, what, rows in [("Dune: transactions", "signed L2 transactions per chain per day (evms.transactions, without deposit and system types)", dune_tx),
+                             ("Dune: blobs", "blobs per batch inbox per day (ethereum.transactions)", dune_blobs),
+                             ("Dune: blocks", "blobs, base fee and excess blob gas per day (ethereum.blocks)", dune_net)]:
+        if rows:
+            sources.append({"name": name, "what": what, "window": f"{rows[0]['day']} to {rows[-1]['day']}, defaults use the last {WINDOW_DAYS} days"})
 
-    def avg_by_chain(rows, field, key="blockchain"):
-        acc = {}
-        for r in rows or []:
-            acc.setdefault(r[key], []).append(float(r[field]))
-        return {k: sum(v) / len(v) for k, v in acc.items()}
+    def recent_avg(rows):
+        """Per-column average over the last WINDOW_DAYS days, ignoring days before a chain first appears."""
+        if not rows:
+            return {}
+        tail = rows[-WINDOW_DAYS:]
+        return {c: sum(r[c] for r in tail) / len(tail) for c in tail[0] if c != "day"}
 
-    dune_txs = avg_by_chain(dune_tx, "user_signed_txs")
-    dune_all_txs = avg_by_chain(dune_tx, "txs")
-    dune_blob_counts = avg_by_chain(dune_blobs, "blobs", key="chain")
+    dune_txs = recent_avg(dune_tx)
+    dune_blob_counts = recent_avg(dune_blobs)
 
     out_chains = []
     for c in chains:
@@ -106,7 +112,11 @@ def main():
         row["stateDiffs"] = bool(c.get("stateDiffs"))
         src = {}
         if c["key"] in dune_blob_counts:
-            row["blobsPerDay"], src["blobs"] = dune_blob_counts[c["key"]], "Dune"
+            row["blobsPerDay"], src["blobs"] = dune_blob_counts[c["key"]], f"Dune, {WINDOW_DAYS} d"
+            if bs and c["blobscan"] in bs["rollups"]:
+                g_bs = bs["rollups"][c["blobscan"]]
+                row["batchInbox"] = max(g_bs["to"].items(), key=lambda kv: kv[1])[0]
+                row["batchIntervalSec"] = bs["spanHours"] * 3600 / g_bs["txs"]
         elif bs and c["blobscan"] in bs["rollups"]:
             row["blobsPerDay"] = bs["rollups"][c["blobscan"]]["blobs"] * 24 / bs["spanHours"]
             src["blobs"] = f"Blobscan, {bs['spanHours'] / 24:.0f} d"
@@ -117,11 +127,7 @@ def main():
         else:
             row["blobsPerDay"], src["blobs"] = 0, "none"
         g = (gp or {}).get("chains", {}).get(c["growthepie"] or "", {})
-        if c["dune"] and c["dune"] in dune_all_txs:
-            row["txPerDay"], src["tx"] = dune_all_txs[c["dune"]], "Dune"
-            row["userSignedShare"] = dune_txs[c["dune"]] / dune_all_txs[c["dune"]]
-            src["userSigned"] = "Dune"
-        else:
+        if True:
             row["txPerDay"] = g.get("txcount")
             src["tx"] = "growthepie, 7 d" if row["txPerDay"] else "none"
             row["userSignedShare"] = 1.0
@@ -134,7 +140,14 @@ def main():
             row["measured"] = m
             row["blobDerivedTxPerDay"] = row["blobsPerDay"] * m["txsPerBlob"]
         tc = (txcounts or {}).get(c["key"])
-        if tc:
+        if c["dune"] and c["dune"] in dune_txs:
+            row["signedTxPerDay"] = dune_txs[c["dune"]]
+            src["signedTx"] = f"Dune, {WINDOW_DAYS} d"
+            if tc:
+                row["rpcSignedTxPerDay"] = tc["signedPerDay"]
+            if row["blobsPerDay"]:
+                row["blobBytesPerSignedTx"] = row["blobsPerDay"] * c["usableBytesPerBlob"] / row["signedTxPerDay"]
+        elif tc:
             row["signedTxPerDay"] = tc["signedPerDay"]
             row["signedTxPerDayStdErr"] = tc["signedPerDayStdErr"]
             src["signedTx"] = f"chain RPC, {tc['samples']} blocks over 24 h"
@@ -156,9 +169,15 @@ def main():
 
     known = {c["blobscan"] for c in chains}
     other_blobs = sum(g["blobs"] for k, g in (bs or {}).get("rollups", {}).items() if k not in known)
+    other_blobs_day = other_blobs * 24 / bs["spanHours"] if bs else None
     total_blobs_day = bs["totalBlobs"] * 24 / bs["spanHours"] if bs else None
-    if dune_blocks:
-        total_blobs_day = sum(float(r["blobs"]) for r in dune_blocks) / len(dune_blocks)
+    if dune_net:
+        tail = dune_net[-WINDOW_DAYS:]
+        total_blobs_day = sum(r["blobs"] for r in tail) / len(tail)
+    if dune_blobs:
+        tail = dune_blobs[-WINDOW_DAYS:]
+        inboxes = [k for k in tail[0] if k not in ("day", "total")]
+        other_blobs_day = sum(r["total"] - sum(r[k] for k in inboxes) for r in tail) / len(tail)
 
     sched = ((rpc or {}).get("config") or {}).get("current", {}).get("blobSchedule", {})
     net = {
@@ -169,13 +188,32 @@ def main():
         "baseFeeMedianWei": sorted(rpc["baseFeePerGas"])[len(rpc["baseFeePerGas"]) // 2] if rpc else 0,
         "blobsPerBlockRpc": (sum(rpc["blobGasUsedRatio"]) / len(rpc["blobGasUsedRatio"]) * sched.get("max", 21)) if rpc else None,
         "baselineBlobsPerBlock": total_blobs_day / 7200 if total_blobs_day else None,
-        "otherBlobsPerDay": other_blobs * 24 / bs["spanHours"] if bs else None,
+        "otherBlobsPerDay": other_blobs_day,
         "schedule": sched,
         "ethUsd": price["ethUsd"] if price else 1500,
         "blobFeeHistory": rpc["baseFeePerBlobGas"][::8] if rpc else [],
     }
+    # Daily history for the page's history chart: per-chain blobs and signed transactions, and the network.
+    history = None
+    if dune_net and dune_blobs and dune_tx:
+        by_day = {r["day"]: r for r in dune_tx}
+        blobs_by_day = {r["day"]: r for r in dune_blobs}
+        days = [r["day"] for r in dune_net if r["day"] in by_day and r["day"] in blobs_by_day]
+        net_by_day = {r["day"]: r for r in dune_net}
+        history = {
+            "days": days,
+            "blobs": [net_by_day[d]["blobs"] for d in days],
+            "blocks": [net_by_day[d]["blocks"] for d in days],
+            "blocksOverTarget": [net_by_day[d]["blocks_over_target"] for d in days],
+            "baseFeeP50": [net_by_day[d]["base_fee_p50"] for d in days],
+            "excessP50": [net_by_day[d]["excess_p50"] for d in days],
+            "excessP99": [net_by_day[d]["excess_p99"] for d in days],
+            "chains": {c["key"]: {"blobs": [blobs_by_day[d].get(c["key"], 0) for d in days],
+                                  "signedTx": [by_day[d].get(c["dune"], 0) for d in days] if c["dune"] in by_day[days[0]] else None}
+                       for c in chains if c["key"] in blobs_by_day[days[0]] or c["dune"] in by_day[days[0]]},
+        }
     snap = {"generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "dune": dune_tx is not None,
-            "sources": sources, "network": net, "chains": out_chains}
+            "windowDays": WINDOW_DAYS, "sources": sources, "network": net, "chains": out_chains, "history": history}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(snap, open(OUT, "w"), indent=1)
     print(f"wrote site/data/snapshot.json: {len(out_chains)} chains, {net['baselineBlobsPerBlock']:.2f} blobs/block baseline")

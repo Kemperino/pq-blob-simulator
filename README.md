@@ -33,20 +33,12 @@ python3 pipeline/build_snapshot.py
 node pipeline/scenarios.mjs
 ```
 
-## Plug in Dune
+## Dune history
 
-Run the queries in `pipeline/dune/queries/` in order (00 checks the transaction type names that 01 filters
-on). Save each result's rows as JSON under `data/raw/dune/`, using the file name in the query's first
-comment, either as a bare list of rows or as Dune's `{"result": {"rows": [...]}}`. Then run
-`build_snapshot.py`. Dune values take precedence:
-
-| File | Replaces |
-|---|---|
-| `chain_daily_tx.json` | growthepie transaction counts for chains without an RPC count |
-| `blob_submitters_daily.json` | Blobscan blobs per chain (30 days instead of 7) |
-| `blocks_daily.json` | the baseline blobs per block |
-
-The page shows "Dune connected" once `chain_daily_tx.json` exists.
+`pipeline/dune/queries/` holds the queries behind `data/raw/dune/*.csv` (6 months, one row per day, saved through
+the Dune MCP). `build_snapshot.py` uses the last 14 days as the page's default window and stores the whole history
+for the page's history chart and window selector. Chains without Dune history (X Layer's transaction count) keep
+their RPC values.
 
 ## Test and run
 

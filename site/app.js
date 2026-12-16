@@ -5,8 +5,8 @@ const SHARES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 
 const COLORS = ["#627eea", "#2b2f77", "#38bdf8", "#e0457b", "#a78bfa", "#0ea5e9", "#4f46e5", "#94a3b8"];
 const ELASTICITY_COLORS = ["#e0457b", "#a78bfa", "#627eea", "#2b2f77"];
 
-const state = { ...DEFAULTS, share: 0.1, mode: "inline", overrides: {} };
-let snap, net, charts = {};
+const state = { ...DEFAULTS, share: 0.1, mode: "inline", overrides: {}, windowDays: 14 };
+let snap, baseNet, net, winChains, charts = {};
 
 const fmt = (x, d = 1) => (x == null || !isFinite(x) ? "–" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const int = (x) => (x == null ? "–" : Math.round(x).toLocaleString("en-US"));
@@ -27,8 +27,34 @@ function wei(x) {
   return x >= 1e9 ? fmt(x / 1e9, 2) + " gwei" : fmt(x / 1e6, 2) + "M wei";
 }
 
-function chainInputs(share = null, mode = null) {
-  return snap.chains.map((c) => {
+// Chain and network inputs averaged over days [from, to) of the Dune history. Chains without history (X Layer's
+// transaction count, chains with no Ethereum blobs) keep their snapshot values.
+function windowed(from, to) {
+  const h = snap.history;
+  if (!h) return { chains: snap.chains, net: baseNet };
+  const mean = (a) => a.slice(from, to).reduce((s, x) => s + x, 0) / (to - from);
+  const chains = snap.chains.map((c) => {
+    const hc = h.chains[c.key];
+    if (!hc) return c;
+    const blobsPerDay = mean(hc.blobs);
+    const signedTxPerDay = hc.signedTx ? mean(hc.signedTx) : c.signedTxPerDay;
+    return { ...c, blobsPerDay, signedTxPerDay, blobBytesPerSignedTx: signedTxPerDay ? (blobsPerDay * c.usableBytesPerBlob) / signedTxPerDay : null };
+  });
+  const sum = (a) => a.slice(from, to).reduce((s, x) => s + x, 0);
+  const baselineBlobsPerBlock = sum(h.blobs) / sum(h.blocks);
+  const chainBlobs = chains.reduce((s, c) => s + (c.blobsPerDay || 0), 0);
+  return { chains, net: { ...baseNet, baselineBlobsPerBlock, otherBlobsPerDay: (baselineBlobsPerBlock * sum(h.blocks)) / (to - from) - chainBlobs } };
+}
+
+function applyWindow() {
+  const n = snap.history?.days.length ?? 0;
+  const w = windowed(Math.max(0, n - state.windowDays), n);
+  winChains = w.chains;
+  net = w.net;
+}
+
+function chainInputs(share = null, mode = null, chains = winChains) {
+  return chains.map((c) => {
     const o = state.overrides[c.key] || {};
     return {
       ...c,
@@ -75,7 +101,7 @@ function render() {
   const perTxInline = avg((x) => x.inlineBytesPerPqTx);
   const pqDelta = avg((x) => (x.mode === "inline" ? x.inlineBytesPerPqTx : x.measured.aggDeltaPerTx));
   $("kpis").innerHTML = [
-    kpi("Blob demand", `${fmt(demand)} <small>blobs/block</small>`, `today ${fmt(net.baselineBlobsPerBlock)} · target ${cap.target} · max ${cap.max}`, demand > cap.target ? "warn" : "ok"),
+    kpi("Blob demand", `${fmt(demand)} <small>blobs/block</small>`, `${state.windowDays}-day avg ${fmt(net.baselineBlobsPerBlock)} · target ${cap.target} · max ${cap.max}`, demand > cap.target ? "warn" : "ok"),
     kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} signed tx/s on chains posting blobs`),
     kpi("Blob fee at equilibrium", mult(ratio), `${wei(pRef)} today → ${wei(eq.price)}`, ratio > 1.05 ? "warn" : ""),
     kpi("Demand priced out", `${fmt(pricedOut * 100, 0)}%`, pricedOut ? `${fmt(demand - cap.target)} blobs/block over target` : "fits under the target"),
@@ -206,6 +232,8 @@ function renderCharts(r) {
       plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } } },
   });
 
+  if (snap.history) renderHistory();
+
   const els = [0.25, 0.5, 1, 2];
   chart("c-fee", {
     type: "line",
@@ -218,9 +246,43 @@ function renderCharts(r) {
   });
 }
 
+// Six months of daily blob demand: as it was, and with the scenario's PQ transactions added on that day's traffic.
+function renderHistory() {
+  const h = snap.history;
+  const cap = CAPACITY[state.capacity];
+  const actual = [], withPq = [], over = [];
+  h.days.forEach((d, i) => {
+    const w = windowed(i, i + 1);
+    const r = run(chainInputs(null, null, w.chains), state, w.net);
+    actual.push({ x: d, y: w.net.baselineBlobsPerBlock });
+    withPq.push({ x: d, y: r.demand });
+    over.push({ x: d, y: (100 * h.blocksOverTarget[i]) / h.blocks[i] });
+  });
+  const daysOver = withPq.filter((p) => p.y > cap.target).length;
+  $("history-note").textContent = `With this scenario, average demand would have exceeded the target on ${daysOver} of ${h.days.length} days. Shaded: the share of blocks that were already over the target that day. Data window for the other charts: the last ${state.windowDays} days.`;
+  const ts = (d) => Date.parse(d + "T00:00:00Z");
+  chart("c-history", {
+    type: "line",
+    data: { datasets: [
+      line("Blobs per block, actual", actual.map((p) => ({ x: ts(p.x), y: p.y })), COLORS[1]),
+      line("With PQ in this scenario", withPq.map((p) => ({ x: ts(p.x), y: p.y })), COLORS[0]),
+      line(`Target (${cap.target})`, actual.map((p) => ({ x: ts(p.x), y: cap.target })), "#94a3b8", { borderDash: [6, 4], borderWidth: 1.5 }),
+      line("Blocks over target, % (right)", over.map((p) => ({ x: ts(p.x), y: p.y })), "rgba(224,69,123,.25)", { yAxisID: "y1", fill: true, borderWidth: 0, backgroundColor: "rgba(224,69,123,.15)" }),
+    ] },
+    options: { animation: false, maintainAspectRatio: false,
+      scales: {
+        x: { type: "linear", min: ts(h.days[0]), max: ts(h.days.at(-1)), ticks: { callback: (v) => new Date(v).toISOString().slice(5, 10), maxTicksLimit: 12 } },
+        y: { type: "logarithmic", title: { display: true, text: "blobs per block, daily average (log)" } },
+        y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: "% of blocks over target" } } },
+      plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { title: (items) => new Date(items[0].parsed.x).toISOString().slice(0, 10) } } } },
+  });
+}
+
 function bind() {
   for (const [k, v] of Object.entries(SCHEMES)) $("scheme").add(new Option(`${v.label}: ${v.sigBytes.toLocaleString()} B`, k));
   for (const [k, v] of Object.entries(CAPACITY)) $("capacity").add(new Option(v.label, k));
+  $("window").value = state.windowDays;
   $("scheme").value = state.scheme;
   $("capacity").value = state.capacity;
   $("profile").value = state.profile;
@@ -230,6 +292,8 @@ function bind() {
   $("share").value = state.share * 100;
   const on = (id, fn, ev = "input") => $(id).addEventListener(ev, (e) => { fn(e.target); render(); });
   on("share", (t) => (state.share = t.value / 100));
+  on("window", (t) => { state.windowDays = +t.value; applyWindow(); }, "change");
+  if (!snap.history) $("window").closest("label").style.display = "none";
   on("mode", (t) => (state.mode = t.value), "change");
   on("scheme", (t) => (state.scheme = t.value), "change");
   on("capacity", (t) => (state.capacity = t.value), "change");
@@ -258,7 +322,8 @@ function renderSources() {
 }
 
 snap = await (await fetch("data/snapshot.json")).json();
-net = { ...snap.network, blobBaseFeeWei: snap.network.blobBaseFeeMedianWei, baseFeeWei: snap.network.baseFeeMedianWei };
+baseNet = { ...snap.network, blobBaseFeeWei: snap.network.blobBaseFeeMedianWei, baseFeeWei: snap.network.baseFeeMedianWei };
+applyWindow();
 bind();
 renderSources();
 render();

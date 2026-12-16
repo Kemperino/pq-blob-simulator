@@ -1,0 +1,210 @@
+{
+ "chain": "robinhood",
+ "fetchedAt": "2026-12-16T10:13:30.856Z",
+ "sampleBlobTxs": [
+  "0x8daefef196e31a5f3147bf6862250f374fee875095de7f85a3d4ec184fb898c0",
+  "0xdd09e96a7a1b44194056409531f082ddd2fdde7bca4faf05fce5df4e1cef1243",
+  "0xb954fca68687f345dc011680dd0694aac152eecb1f26e3e0406f527ec8ea063f",
+  "0x457267652e192f67e8e732cc3fe444e788c8fddbc09f80bbcd6b4171d27ac44c"
+ ],
+ "batches": [
+  {
+   "batch": "0x8daefef196e31a5f3147bf6862250f374fee875095de7f85a3d4ec184fb898c0",
+   "blobs": 3,
+   "txs": 2081,
+   "rawBytes": 1595576,
+   "postedBytes": 385638,
+   "compressor": {
+    "quality": 11,
+    "lgwin": 22,
+    "oneShotBytes": 385638,
+    "recompressedBytes": 413270
+   },
+   "senders": 890,
+   "repeatShare": 0.5723209995194618,
+   "topSenderShare": 0.04132628543969245,
+   "userOps": 37,
+   "entryPointTxs": 37,
+   "authorizations": 3,
+   "types": {
+    "0x2": 1868,
+    "0x0": 208,
+    "0x4": 3,
+    "0x1": 2
+   },
+   "ecdsaSigBytesPerTx": 68.99086977414704,
+   "bytesPerTx": 198.59202306583373,
+   "inline": {
+    "1": {
+     "pqTxs": 2081,
+     "addedPerPqTx": 6792.242191254205,
+     "addedPerPqTxAutomated": 6813.8188370975495
+    },
+    "0.01": {
+     "pqTxs": 22,
+     "addedPerPqTx": 6930.136363636364,
+     "addedPerPqTxAutomated": 6934.727272727273
+    },
+    "0.1": {
+     "pqTxs": 210,
+     "addedPerPqTx": 6853.109523809524,
+     "addedPerPqTxAutomated": 6877.747619047619
+    },
+    "0.5": {
+     "pqTxs": 1041,
+     "addedPerPqTx": 6807.388088376561,
+     "addedPerPqTxAutomated": 6833.665706051873
+    }
+   },
+   "aggregatedDeltaPerTx": -45.21672272945699
+  },
+  {
+   "batch": "0xdd09e96a7a1b44194056409531f082ddd2fdde7bca4faf05fce5df4e1cef1243",
+   "blobs": 3,
+   "txs": 625,
+   "rawBytes": 1039097,
+   "postedBytes": 332140,
+   "compressor": {
+    "quality": 11,
+    "lgwin": 22,
+    "oneShotBytes": 332140,
+    "recompressedBytes": 341646
+   },
+   "senders": 407,
+   "repeatShare": 0.3488,
+   "topSenderShare": 0.032,
+   "userOps": 12,
+   "entryPointTxs": 12,
+   "authorizations": 2,
+   "types": {
+    "0x2": 519,
+    "0x0": 104,
+    "0x4": 2
+   },
+   "ecdsaSigBytesPerTx": 65.6208,
+   "bytesPerTx": 546.6336,
+   "inline": {
+    "1": {
+     "pqTxs": 625,
+     "addedPerPqTx": 6776.288,
+     "addedPerPqTxAutomated": 6802.4048
+    },
+    "0.01": {
+     "pqTxs": 7,
+     "addedPerPqTx": 6320.142857142857,
+     "addedPerPqTxAutomated": 6411.428571428572
+    },
+    "0.1": {
+     "pqTxs": 63,
+     "addedPerPqTx": 6809.888888888889,
+     "addedPerPqTxAutomated": 6843.174603174603
+    },
+    "0.5": {
+     "pqTxs": 313,
+     "addedPerPqTx": 6783.830670926518,
+     "addedPerPqTxAutomated": 6811.210862619809
+    }
+   },
+   "aggregatedDeltaPerTx": -43.1952
+  },
+  {
+   "batch": "0xb954fca68687f345dc011680dd0694aac152eecb1f26e3e0406f527ec8ea063f",
+   "blobs": 3,
+   "txs": 3027,
+   "rawBytes": 1559795,
+   "postedBytes": 386682,
+   "compressor": {
+    "quality": 11,
+    "lgwin": 22,
+    "oneShotBytes": 386682,
+    "recompressedBytes": 407028
+   },
+   "senders": 1557,
+   "repeatShare": 0.48562933597621405,
+   "topSenderShare": 0.024777006937561942,
+   "userOps": 20,
+   "entryPointTxs": 20,
+   "authorizations": 5,
+   "types": {
+    "0x2": 2853,
+    "0x0": 169,
+    "0x4": 5
+   },
+   "ecdsaSigBytesPerTx": 66.69772051536174,
+   "bytesPerTx": 134.46580773042618,
+   "inline": {
+    "1": {
+     "pqTxs": 3027,
+     "addedPerPqTx": 6788.278163197886,
+     "addedPerPqTxAutomated": 6807.308886686488
+    },
+    "0.01": {
+     "pqTxs": 37,
+     "addedPerPqTx": 6856.945945945946,
+     "addedPerPqTxAutomated": 6916.810810810811
+    },
+    "0.1": {
+     "pqTxs": 303,
+     "addedPerPqTx": 6846.57095709571,
+     "addedPerPqTxAutomated": 6877.039603960396
+    },
+    "0.5": {
+     "pqTxs": 1514,
+     "addedPerPqTx": 6792.604359313078,
+     "addedPerPqTxAutomated": 6821.998018494055
+    }
+   },
+   "aggregatedDeltaPerTx": -44.45226296663363
+  },
+  {
+   "batch": "0x457267652e192f67e8e732cc3fe444e788c8fddbc09f80bbcd6b4171d27ac44c",
+   "blobs": 3,
+   "txs": 2130,
+   "rawBytes": 1958966,
+   "postedBytes": 385355,
+   "compressor": {
+    "quality": 11,
+    "lgwin": 22,
+    "oneShotBytes": 385355,
+    "recompressedBytes": 425192
+   },
+   "senders": 1173,
+   "repeatShare": 0.4492957746478873,
+   "topSenderShare": 0.018309859154929577,
+   "userOps": 47,
+   "entryPointTxs": 47,
+   "authorizations": 6,
+   "types": {
+    "0x0": 206,
+    "0x2": 1917,
+    "0x4": 6,
+    "0x1": 1
+   },
+   "ecdsaSigBytesPerTx": 69.0056338028169,
+   "bytesPerTx": 199.6206572769953,
+   "inline": {
+    "1": {
+     "pqTxs": 2130,
+     "addedPerPqTx": 6805.997652582159,
+     "addedPerPqTxAutomated": 6817.787323943662
+    },
+    "0.01": {
+     "pqTxs": 22,
+     "addedPerPqTx": 6827.363636363636,
+     "addedPerPqTxAutomated": 6811.772727272727
+    },
+    "0.1": {
+     "pqTxs": 215,
+     "addedPerPqTx": 6843.027906976744,
+     "addedPerPqTxAutomated": 6872.172093023256
+    },
+    "0.5": {
+     "pqTxs": 1069,
+     "addedPerPqTx": 6814.608980355472,
+     "addedPerPqTxAutomated": 6835.702525724977
+    }
+   },
+   "aggregatedDeltaPerTx": -42.04882629107981
+  }
+ ]
+}

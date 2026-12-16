@@ -44,6 +44,14 @@
         </select></label>
       <label>Signature scheme <select id="scheme"></select></label>
       <label>Blob capacity <select id="capacity"></select></label>
+      <label>Data window (Dune history)
+        <select id="window">
+          <option value="7">Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="183">Last 6 months</option>
+        </select></label>
       <label>leanSPHINCS key profile
         <select id="profile">
           <option value="standard">Standard: 130,687 signatures per key</option>
@@ -58,6 +66,9 @@
     </div>
     <p class="hint" id="hint"></p>
   </section>
+
+  <figure class="panel history"><figcaption>Six months of blob demand, with and without PQ</figcaption><canvas id="c-history"></canvas>
+    <p class="note" id="history-note"></p></figure>
 
   <section class="charts">
     <figure class="panel"><figcaption>Blob demand per block as PQ adoption grows</figcaption><canvas id="c-adoption"></canvas>
@@ -121,6 +132,7 @@
     </ul>
 
     <h3>5. Data</h3>
+    <p>Daily blob counts, signed transactions and block data come from Dune for 16 June to 15 December 2026, all under the BPO2 parameters. An unlabeled OP Stack chain posting to <code>0x…ba7c4e</code> sent 7,000 to 21,000 blobs a day from 4 November to 5 December, more than Base, and then stopped. It caused most of November's congestion. It counts as background demand without PQ, and windows longer than 14 days still include it.</p>
     <ul id="sources" class="model"></ul>
   </section>
 </main>
