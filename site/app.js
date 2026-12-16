@@ -1,6 +1,8 @@
-import { DEFAULTS, SCHEMES, CAPACITY, run, simulate, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
+import { DEFAULTS, SCHEMES, CAPACITY, run, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
+// The same script serves the simulator and the methodology page; the methodology page shows the default scenario.
+const METHOD_PAGE = document.body.dataset.page === "method";
 const SHARES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
 const COLORS = ["#627eea", "#2b2f77", "#38bdf8", "#e0457b", "#a78bfa", "#0ea5e9", "#4f46e5", "#94a3b8"];
 const ELASTICITY_COLORS = ["#e0457b", "#a78bfa", "#627eea", "#2b2f77"];
@@ -101,6 +103,7 @@ function render() {
   const perTxInline = avg((x) => x.inlineBytesPerPqTx);
   // In the mode each chain uses; under aggregation this includes the chain's share of its proof stream.
   const pqDelta = avg((x) => x.bytesPerPqTx);
+  if (METHOD_PAGE) return renderMethod(r, ecdsaBytes);
   $("kpis").innerHTML = [
     kpi("Blob demand", `${fmt(demand)} <small>blobs/block</small>`, `${state.windowDays}-day avg ${fmt(net.baselineBlobsPerBlock)} · target ${cap.target} · max ${cap.max}`, demand > cap.target ? "warn" : "ok"),
     kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} signed tx/s on chains posting blobs`),
@@ -111,21 +114,19 @@ function render() {
 
   $("share-out").textContent = `${fmt(state.share * 100, 1)}%`;
   $("elasticity-out").textContent = fmt(state.elasticity, 2);
-  $("interval-out").textContent = `${state.intervalSec} s`;
   document.querySelectorAll(".agg").forEach((el) => el.classList.toggle("off", state.mode !== "aggregated"));
 
   const s = shareAtTarget();
-  const perChainProof = proofBytesPerDay(state) / 130044 / 7200;
-  const breakEven = proofBytesPerDay(state) / perTxInline / 86400;
+  const base = r.rows.find((c) => c.key === "base");
+  const baseProof = base?.batchIntervalSec ? proofBytesPerDay(state, base.batchIntervalSec) / 130044 / 7200 : null;
   $("hint").innerHTML = (s == null
     ? `Even 100% inline PQ stays under the target of ${cap.target}. `
     : `Inline signatures reach the target of ${cap.target} blobs at <b>${fmt(s * 100, 1)}% PQ adoption</b>. `) +
     `On the decoded batches, one inline PQ transaction adds ${int(perTxInline)} B, ${fmt(perTxInline / ecdsaBytes, 0)}× a whole ${int(ecdsaBytes)} B ECDSA transaction today. ` +
-    `A proof every ${state.intervalSec} s costs a chain ${fmt(perChainProof, 2)} blobs per block (less for chains that post batches less often), so aggregation beats inline above about ${fmt(breakEven, 1)} PQ tx/s per chain.`;
+    (baseProof ? `If L2s aggregated (not live), one proof per batch would cost Base ${fmt(baseProof, 2)} blobs per block, whatever its PQ traffic.` : "");
 
   renderTable(r);
   renderCharts(r);
-  renderMethod(r, ecdsaBytes);
 }
 
 // The live numbers in the methodology section, and its per-chain comparison.
@@ -147,7 +148,7 @@ function renderMethod(r, ecdsaBytes) {
   $("m-floor").textContent = `Over the last 1,024 blocks the median execution base fee was ${fmt(net.baseFeeWei / 1e9, 3)} gwei, a floor of ${wei(r.floor)}, and the median blob fee was ${wei(net.blobBaseFeeWei)}: ${atFloor ? "blob fees sit at the floor, set by execution demand, not blob demand" : "blob fees are above the floor"}.`;
   $("m-cost").textContent = `Today an average ${int(ecdsaBytes)}-byte transaction pays ${money(usd(blobFeeWei(ecdsaBytes, r.pRef, 130044)))} in blob fees, at ETH $${int(net.ethUsd)}.`;
   const rows = r.rows.filter((c) => c.measured);
-  const head = `<tr><th>Chain</th><th>Batch format</th><th>Compressor</th><th title="Compressed bytes an ECDSA signature takes in the batch">ECDSA sig</th><th>B/tx today</th><th title="Share of transactions whose sender already sent one in the same batch">Repeat senders</th><th title="1 + ERC-4337 user operations per transaction">Signatures/tx</th><th title="At the scenario's PQ share and key profile">B per PQ tx</th><th>Batch every</th><th title="One proof per interval, at most one per batch">Proof, blobs/block</th><th>Sampled</th></tr>`;
+  const head = `<tr><th>Chain</th><th>Batch format</th><th>Compressor</th><th title="Compressed bytes an ECDSA signature takes in the batch">ECDSA sig</th><th>B/tx today</th><th title="Share of transactions whose sender already sent one in the same batch">Repeat senders</th><th title="1 + ERC-4337 user operations per transaction">Signatures/tx</th><th title="At the scenario's PQ share and key profile">B per PQ tx</th><th>Batch every</th><th title="If aggregated (future): one proof per batch">Proof, blobs/block</th><th>Sampled</th></tr>`;
   $("method-chains").innerHTML = head + rows.map((c) => {
     const m = c.measured;
     const proof = proofBytesPerDay(state, c.batchIntervalSec) / c.usableBytesPerBlob / 7200;
@@ -173,11 +174,10 @@ function renderTable(r) {
         <option value="" ${o.mode ? "" : "selected"}>scenario</option>
         <option value="inline" ${o.mode === "inline" ? "selected" : ""}>inline</option>
         <option value="aggregated" ${o.mode === "aggregated" ? "selected" : ""}>aggregated</option>
-        <option value="cheapest" ${o.mode === "cheapest" ? "selected" : ""}>cheapest</option></select>
+</select>
         ${inactive ? "" : `<span class="src">${c.mode}</span>`}</td>
       <td>${fmt(c.pqTxPerDay / 86400, 1)}</td><td>${inactive ? "–" : int(c.bytesPerPqTx)}</td><td>${fmt(c.addedBlobsPerBlock, 2)}</td></tr>`;
   });
-  if (r.sharedBlobsPerBlock) rows.push(`<tr><td>Shared aggregator</td><td>EIP-8288</td><td colspan="10"></td><td>${fmt(r.sharedBlobsPerBlock, 2)}</td></tr>`);
   rows.push(`<tr class="inactive"><td>Other submitters</td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="9"></td></tr>`);
   $("chains").innerHTML = head + rows.join("");
 }
@@ -206,9 +206,7 @@ function renderCharts(r) {
     type: "line",
     data: { datasets: [
       line("Inline signatures", pts((s) => scenario({}, s, "inline").demand), COLORS[0]),
-      line(`Aggregated, proof per chain every ${state.intervalSec} s`, pts((s) => scenario({ sharedAggregator: false }, s, "aggregated").demand), COLORS[1]),
-      line(`Aggregated, one shared proof every ${state.intervalSec} s`, pts((s) => scenario({ sharedAggregator: true }, s, "aggregated").demand), COLORS[2]),
-      line("Cheapest per chain", pts((s) => scenario({ sharedAggregator: false }, s, "cheapest").demand), COLORS[4], { borderDash: [2, 2] }),
+      line("Aggregated, one proof per batch (future)", pts((s) => scenario({}, s, "aggregated").demand), COLORS[1]),
       ...capLines,
     ] },
     options: { animation: false, maintainAspectRatio: false, scales: { x: xAxis, y: { type: "logarithmic", title: { display: true, text: "blobs per block (log)" } } },
@@ -223,22 +221,6 @@ function renderCharts(r) {
       { label: "Added by PQ", data: shown.map((c) => c.addedBlobsPerBlock), backgroundColor: "#8fa4f3" },
     ] },
     options: { animation: false, maintainAspectRatio: false, indexAxis: "y", scales: { x: { stacked: true, title: { display: true, text: "blobs per block" } }, y: { stacked: true } },
-      plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } } },
-  });
-
-  const sim = simulate({ demand: r.demand, target: cap.target, max: cap.max, updateFraction: cap.updateFraction, pRef: r.pRef, baseFeeWei: net.baseFeeWei, elasticity: state.elasticity, blocks: 600 });
-  chart("c-path", {
-    type: "line",
-    data: { datasets: [
-      line("Blob fee, × today", sim.price.map((p, i) => ({ x: (i * 12) / 60, y: p / r.pRef })), COLORS[3], { yAxisID: "y" }),
-      line("Blobs included per block", sim.used.map((u, i) => ({ x: (i * 12) / 60, y: u })), COLORS[0], { yAxisID: "y1", borderWidth: 1.5 }),
-    ] },
-    options: { animation: false, maintainAspectRatio: false, scales: {
-      x: { type: "linear", max: 120, title: { display: true, text: "minutes" } },
-      y: Math.max(...sim.price) / r.pRef > 20
-        ? { type: "logarithmic", position: "left", title: { display: true, text: "fee, × today (log)" } }
-        : { type: "linear", position: "left", min: 0, title: { display: true, text: "fee, × today" } },
-      y1: { position: "right", min: 0, max: cap.max + 2, grid: { drawOnChartArea: false }, title: { display: true, text: "blobs per block" } } },
       plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } } },
   });
 
@@ -337,9 +319,7 @@ function bind() {
   $("window").value = state.windowDays;
   $("scheme").value = state.scheme;
   $("capacity").value = state.capacity;
-  $("profile").value = state.profile;
   $("elasticity").value = state.elasticity;
-  $("interval").value = state.intervalSec;
   $("proof").value = state.proofBytes / 1000;
   $("share").value = state.share * 100;
   const on = (id, fn, ev = "input") => $(id).addEventListener(ev, (e) => { fn(e.target); render(); });
@@ -347,19 +327,10 @@ function bind() {
   on("window", (t) => { state.windowDays = +t.value; applyWindow(); }, "change");
   if (!snap.history) $("window").closest("label").style.display = "none";
   on("mode", (t) => (state.mode = t.value), "change");
-  const profileLabels = () => {
-    const [std, auto] = SCHEMES[state.scheme].limits;
-    $("profile").options[0].text = `Standard: ${std.toLocaleString("en-US")} signatures per key`;
-    $("profile").options[1].text = `Automated: ${auto.toLocaleString("en-US")} signatures per key`;
-  };
-  profileLabels();
-  on("scheme", (t) => { state.scheme = t.value; profileLabels(); }, "change");
+  on("scheme", (t) => (state.scheme = t.value), "change");
   on("capacity", (t) => (state.capacity = t.value), "change");
-  on("profile", (t) => (state.profile = t.value), "change");
   on("elasticity", (t) => (state.elasticity = +t.value));
-  on("interval", (t) => (state.intervalSec = +t.value));
   on("proof", (t) => (state.proofBytes = t.value * 1000));
-  on("shared", (t) => (state.sharedAggregator = t.checked), "change");
   $("chains").addEventListener("change", (e) => {
     const { key, f } = e.target.dataset;
     if (!key) return;
@@ -373,9 +344,10 @@ function bind() {
 function renderSources() {
   const dune = snap.dune ? `<span class="badge live">Dune connected</span>` : `<span class="badge pending">Dune pending</span>`;
   $("data-status").innerHTML = `Data from ${new Date(snap.generatedAt).toUTCString().slice(5, 22)} UTC ${dune}<br>ETH $${int(net.ethUsd)} · blob fee ${wei(net.blobBaseFeeWei)} (median)`;
+  if (!$("sources")) return;
   $("sources").innerHTML = snap.sources.map((s) => `<li><b>${s.name}</b>: ${s.what}${s.window ? `, ${s.window}` : ""}${s.rows ? `, ${s.rows} rows` : ""}.</li>`).join("") +
     `<li><b>leanSPHINCS</b>: sizes from ethereum/lean-sphincs at 27c690a; repeat structure checked on real signatures from its reference signer.</li>` +
-    `<li><b>Aggregation</b>: proof size from the EIP-8288 OP Stack proof of concept (ethresear.ch); the claim layout from EIP PR #12787.</li>` +
+    `<li><b>Aggregation (future)</b>: proof size from the EIP-8288 OP Stack proof of concept (ethresear.ch); the claim layout from EIP PR #12787.</li>` +
     `<li>Chains marked "not decoded" use growthepie transaction counts and the average measured byte costs.</li>`;
 }
 
@@ -383,7 +355,7 @@ snap = await (await fetch("data/snapshot.json")).json();
 baseNet = { ...snap.network, blobBaseFeeWei: snap.network.blobBaseFeeMedianWei, baseFeeWei: snap.network.baseFeeMedianWei };
 applyWindow();
 state.fallback = snap.fallback;
-if (snap.history?.hourly) {
+if (snap.history?.hourly && !METHOD_PAGE) {
   // Every block of the history, for the fee replay (3 MB gzip, decompressed here so any static host can serve it);
   // the page renders without it first.
   fetch("data/blocks.bin.gz")
@@ -396,6 +368,6 @@ if (snap.history?.hourly) {
     .then((b) => { blockData = decodeBlocks(b, snap.history.hourly.blockCount); render(); })
     .catch((e) => { $("replay-note").textContent = `The block data could not be loaded (${e.message}), so the fee replay is not shown.`; });
 }
-bind();
+if (!METHOD_PAGE) bind();
 renderSources();
 render();

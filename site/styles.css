@@ -77,3 +77,5 @@ tr.inactive td { color: #a3aac4; }
 .method .table-wrap { margin-bottom: 10px; }
 .formula { display: inline-block; font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--eth-pale); color: var(--navy); border-radius: 8px; padding: 8px 14px; margin: 4px 0 10px; }
 .history canvas { height: 320px !important; }
+.navlink { display: inline-block; margin-top: 8px; color: #fff; font-weight: 600; text-decoration: none; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 4px 10px; }
+.navlink:hover { background: rgba(255,255,255,.12); }

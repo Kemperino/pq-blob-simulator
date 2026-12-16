@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ blob cost simulator</title>
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/chart.umd.min.js"></script>
+</head>
+<body data-page="method">
+<div class="hero">
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 256 417" aria-hidden="true">
+      <path fill="#fff" fill-opacity=".9" d="M127.9 0 125.1 9.5v275.7l2.8 2.8 127.9-75.6z"/>
+      <path fill="#fff" fill-opacity=".6" d="M127.9 0 0 212.4l127.9 75.6V154.2z"/>
+      <path fill="#fff" fill-opacity=".9" d="m127.9 312.2-1.6 1.9v98.2l1.6 4.6L256 236.6z"/>
+      <path fill="#fff" fill-opacity=".6" d="M127.9 416.9V312.2L0 236.6z"/>
+      <path fill="#c9d2fb" fill-opacity=".5" d="m127.9 288 127.9-75.6-127.9-58.2z"/>
+      <path fill="#fff" fill-opacity=".35" d="m0 212.4 127.9 75.6V154.2z"/>
+    </svg>
+    <div>
+      <h1>Methodology</h1>
+      <p class="sub">How the simulator measures post-quantum signature costs on real L2 batches, how blob pricing works, and what is assumed.</p>
+    </div>
+  </div>
+  <div class="status"><div id="data-status"></div><a class="navlink" href="index.html">← Simulator</a></div>
+</header>
+</div>
+
+<main>
+  <section class="panel method" id="method">
+        <p class="lead">Every byte cost on this page comes from real L2 batches, rebuilt with post-quantum signatures and recompressed the way each chain compresses them. The only modelled parts are the response of rollups to a higher blob fee (elasticity) and, for the future aggregated mode, the proof size.</p>
+
+    <h3>1. What one PQ transaction costs in blob space</h3>
+    <ol>
+      <li><b>Sample real batches.</b> The pipeline downloads blob batches from Blobscan at even intervals over the last 18 days, because batch contents change during the day and from day to day: <span id="m-sample"></span>. With 36 hours between samples, all fall at about 08:00 or 20:00 UTC, so time-of-day effects are not tested; across days, bytes per PQ transaction vary by under 1% on Base. It decodes the blobs (OP Stack and Nitro use different blob encodings), joins the frames of each channel, and decompresses the batch.</li>
+      <li><b>Find every signature.</b> It parses each batch down to the transactions and records where each ECDSA signature sits in the decompressed bytes.</li>
+      <li><b>Find every sender.</b> It looks up each transaction on the chain's own RPC, by hash or by block position. The lookup fails loudly if a transaction count or recipient does not match, so a wrong decode cannot pass silently.</li>
+      <li><b>Swap signatures.</b> Accounts move to PQ at random, with all their transactions, until the chosen share of transactions is reached. Each of their signatures is replaced by what an EIP-8141 frame transaction carries instead: the explicit 20-byte sender, a leanSPHINCS PROOF frame (verifier address, 32-byte key hash, zero message word, the 40-byte public key and the 6,772-byte signature) and the sender's VERIFY frame. The 6,772-byte signature is the 160-bit parameter set the lean-sphincs repository and core developers adopted on 14 December (<a href="https://eipsinsight.com/calls/acdt/107">ACDT #107</a>: security raised from 144 to 160 bits); the EIP-8141 text still specifies the earlier 143-bit set (36-byte key, 5,646-byte signature), which the scheme selector offers.</li>
+      <li><b>Recompress like the chain does.</b> The batch is recompressed with brotli at the quality that reproduces the size the chain actually posted (within 0.3% on every sampled batch), and cut into channels no larger than the chain posts today, estimating new signature bytes as incompressible. The difference in compressed bytes, divided by the PQ transactions, is the cost per PQ transaction.</li>
+    </ol>
+    <p>A leanSPHINCS signature is hash output, so it does not compress. A signer that signs several transactions in one batch saves very little: signatures from one key share only the top part of the hypertree. Eight real signatures from the lean-sphincs reference signer compress by 3.2%, and the batches use a structural model of the signature that reproduces this to 0.1%.</p>
+
+    <h3>How much of the data is decoded</h3>
+    <p>The byte cost of a PQ transaction is measured on a sample, not on every batch: 12 batches per chain over 18 days, 96 batches and about 349,000 transactions in all. In those batches every transaction is decoded and every ECDSA signature located, and the bytes the signatures take after compression are measured by removing them and recompressing. Signatures take about 64 to 68 of a transaction's 77 to 307 compressed bytes, a fifth to four fifths of today's blob data on these chains. The sample is extrapolated to all traffic with the chains' real blob counts and transaction counts (Dune, 6 months). Decoding every batch, several million blobs over six months, would not change the result: across the sampled batches the cost per PQ transaction stays within 1% of its mean on Base and within 3% on every chain, because it is set by the signature size, which does not compress.</p>
+
+    <h3>2. How blob pricing works</h3>
+    <p>All rollups buy blob space in one market. Each block has a target and a maximum number of blobs, and one fee per unit of blob gas (131,072 per blob) that every blob in the block pays.</p>
+    <div class="formula">blob fee = 1 wei × e<sup>excess blob gas ÷ update fraction</sup></div>
+    <ul>
+      <li><b>The fee follows the backlog.</b> After every block, the excess grows by the blob gas used above the target, or shrinks by the shortfall below it. <span id="m-step"></span></li>
+      <li><b>A floor ties it to the execution fee.</b> Under EIP-7918, while one blob costs less than 8,192 gas at the execution base fee, the excess rises with every blob used instead of following the target, so the fee cannot stay below about base fee ÷ 16. <span id="m-floor"></span></li>
+      <li><b>There is no steady price above the target.</b> While demand stays above the target, the fee keeps compounding. It stops only when rollups post fewer blobs: they delay batches, move to other data layers, or pass the cost to users who then transact less. The elasticity slider sets how strongly demand falls as the fee rises: demand × (fee ÷ today's fee)<sup>−elasticity</sup>. The equilibrium is the fee at which that demand equals the target. Demand above the target at that fee does not fit in Ethereum blobs.</li>
+      <li><b>One chain's adoption raises every chain's costs.</b> The fee is the same for all blobs, so PQ signatures on Base raise the cost per byte for Arbitrum, OP Mainnet and every other rollup.</li>
+      <li><b>Cost per transaction</b> = compressed bytes ÷ usable bytes per blob × 131,072 × blob fee. <span id="m-cost"></span></li>
+    </ul>
+
+    <h3>3. Why chains differ</h3>
+    <div class="table-wrap"><table id="method-chains"></table></div>
+    <ul>
+      <li><b>Batch format sets the cost of today's signature.</b> Base and Arbitrum carry whole signed transactions, so an ECDSA signature costs about 67 compressed bytes with its RLP framing. OP Mainnet, Ink, Unichain, World Chain and X Layer use span batches, which store only r and s (64 bytes) and one parity bit. A PQ transaction replaces those bytes, so a span batch frees about 3 bytes less per PQ transaction. That difference is small next to the 6,900 bytes a PQ transaction adds.</li>
+      <li><b>Compressors differ but do not matter much.</b> OP Stack chains use brotli quality 9 or 10, and Nitro uses quality 11. A signature does not compress at any setting. The setting affects only the rest of the transaction.</li>
+      <li><b>Repeat senders save a little.</b> On Unichain, Ink, OP Mainnet and X Layer, 90% or more of a batch's transactions come from a sender already in that batch, mostly bots. Their public key and key hash then compress away, and part of the top-tree path repeats. This saves about 130 to 380 bytes per PQ transaction compared with Base, Arbitrum and Robinhood, where 41% to 59% repeat.</li>
+      <li><b>World Chain carries extra signatures.</b> Most World Chain transactions are ERC-4337 bundles from World App, with about 0.64 user operations per transaction. Each user operation has its own signature in calldata, so a PQ World Chain transaction carries 1.64 signatures on average. The model counts each user operation as one more signature, which assumes PQ accounts sign their user operations with leanSPHINCS.</li>
+      <li><b>Batch frequency sets the aggregation cost.</b> EIP-8288 defines aggregation for L1 blocks, not L2 batches. Aggregation is not live anywhere: EIP-8288 is a draft with no fork assigned, and it defines aggregation for L1 blocks, not L2 batches. This tool assumes an L2 that aggregates the same way puts one aggregate proof in every batch it posts. Base posts a batch about every 32 seconds, 2,700 proofs a day; World Chain posts about every 9 minutes, about an eighteenth as many. Under aggregation a PQ transaction's own bytes change little: the claim and the explicit sender replace the 64-byte signature, so the proof stream is almost the whole cost. User operations in ERC-4337 bundles keep their signatures in calldata, which aggregation does not remove.</li>
+    </ul>
+
+    <h3>4. What is assumed, not measured</h3>
+    <ul>
+      <li><b>Elasticity cannot be measured from history.</b> In the six months of blocks, the hourly blob fee was within 10% of the EIP-7918 floor in 92% of hours, and the highest hourly average was 10 times the floor. The fee has never stayed high long enough to see rollups post less: in the most expensive hours, blocks still carried 10 to 15 blobs. The slider therefore sets elasticity, and the fee results should be read across its range.</li>
+      <li><b>Proof size under aggregation.</b> The default, 322 KB compressed per proof, comes from the EIP-8288 OP Stack proof of concept, which used earlier leanSPHINCS parameters.</li>
+      <li><b>Frame format in L2 batches.</b> The measurement assumes L2s carry EIP-8141 proof frames as they are, without an L2-specific encoding.</li>
+      <li><b>Who adopts.</b> Accounts adopt at random. Bots may adopt earlier or later than people. All signatures use the standard key profile (130,687 signatures per key); the automated profile, for high-volume signers, has the same signature size.</li>
+      <li><b>Not modelled: the L1 link to the floor.</b> The blob fee cannot fall below the execution base fee ÷ 16 (EIP-7918), and today it sits at that floor. If PQ transactions on L1, each carrying about 6,900 bytes of calldata, raise the execution base fee, the blob fee floor rises in proportion: a doubled base fee doubles the floor, with no change in blob demand. How much L1 PQ adoption moves the base fee is outside this tool.</li>
+      <li><b>Not modelled:</b> L2 execution gas, and rollups that move to other data layers.</li>
+    </ul>
+
+    <h3>5. Data</h3>
+    <p>Daily blob counts, signed transactions and block data come from Dune for 16 June to 15 December 2026, all under the BPO2 parameters. An unlabeled OP Stack chain posting to <code>0x…ba7c4e</code> sent 7,000 to 23,000 blobs a day beyond normal background from 4 November to 4 December, more than Base, and then stopped. It caused most of November's congestion. It counts as background demand without PQ. The default 10-day window starts on 6 December, after it stopped; longer windows include it. Robinhood Chain launched its public mainnet on 1 July and reached full traffic on 8 July, so the 6-month window averages in its near-zero June traffic. X Layer is not indexed by Dune; its daily signed transactions come from 576 sampled blocks per day on its own RPC (about 1.5% standard error per day).</p>
+    <ul id="sources" class="model"></ul>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

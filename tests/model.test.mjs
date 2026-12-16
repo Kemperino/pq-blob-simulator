@@ -6,11 +6,10 @@ const p = (over = {}) => ({ ...DEFAULTS, ...over });
 const measured = { inline: [[0.1, 6900, 6950], [1, 6800, 6850]], aggDeltaPerTx: -40 };
 const chain = (over = {}) => ({ key: "c", blobsPerDay: 7200, signedTxPerDay: 1e6, usableBytesPerBlob: 130044, measured, pqShare: 1, mode: "inline", ...over });
 
-test("inline bytes follow the measured curve, by share and profile, shifted by the scheme's size", () => {
+test("inline bytes follow the measured curve by share, shifted by the scheme's size", () => {
   assert.equal(inlineAddedBytes(chain({ pqShare: 1 }), p()), 6800);
   assert.equal(inlineAddedBytes(chain({ pqShare: 0.55 }), p()), 6850);
   assert.equal(inlineAddedBytes(chain({ pqShare: 0.01 }), p()), 6900); // below the first point: flat
-  assert.equal(inlineAddedBytes(chain({ pqShare: 1 }), p({ profile: "automated" })), 6850);
   // The 143-bit set is 1,126 B smaller in signature and 4 B in key.
   assert.equal(inlineAddedBytes(chain({ pqShare: 1 }), p({ scheme: "ls143" })), 6800 - 1126 - 4);
 });
@@ -25,21 +24,16 @@ test("only chains that post signatures to Ethereum blobs add demand", () => {
   const ops = chainResults([chain({ pqShare: 0.1, measured: { ...measured, userOpsPerTx: 0.5 } })], p());
   assert.equal(ops.rows[0].addedBlobsPerBlock, (1e5 * 1.5 * 6900) / 130044 / 7200);
   // Under aggregation the user operations' signatures stay inline; only the transaction's frame shrinks.
-  const opsAgg = chainResults([chain({ pqShare: 0.1, mode: "aggregated", measured: { ...measured, userOpsPerTx: 0.5 } })], p({ sharedAggregator: true }));
+  const opsAgg = chainResults([chain({ pqShare: 0.1, mode: "aggregated", measured: { ...measured, userOpsPerTx: 0.5 } })], p());
   assert.equal(opsAgg.rows[0].addedBytesPerDay, 1e5 * (-40 + 0.5 * 6900));
 });
 
-test("aggregation: measured per-transaction delta plus one proof per interval, never more than one per batch", () => {
-  const perChain = (322000 * 3600) / 130044 / 7200; // a proof every 24 s is 3,600 a day
-  const own = chainResults([chain({ mode: "aggregated" })], p({ intervalSec: 24 }));
-  assert.ok(Math.abs(own.rows[0].addedBlobsPerBlock - (perChain + (1e6 * -40) / 130044 / 7200)) < 1e-12);
-  const slow = chainResults([chain({ mode: "aggregated", signedTxPerDay: 0.001, batchIntervalSec: 240 })], p({ intervalSec: 24 }));
-  assert.ok(Math.abs(slow.rows[0].addedBlobsPerBlock - perChain / 10) < 1e-9);
-  // "cheapest" keeps a small chain inline and aggregates a large one.
-  const pick = chainResults([chain({ mode: "cheapest", signedTxPerDay: 1e4 }), chain({ mode: "cheapest", signedTxPerDay: 1e7 })], p({ intervalSec: 24 }));
-  assert.deepEqual(pick.rows.map((r) => r.mode), ["inline", "aggregated"]);
-  const shared = chainResults([chain({ mode: "aggregated" }), chain({ mode: "aggregated" })], p({ sharedAggregator: true }));
-  assert.ok(Math.abs(shared.sharedBlobsPerBlock - perChain) < 1e-12);
+test("aggregation: measured per-transaction delta plus one proof per batch", () => {
+  const perDay = (322000 * 3600) / 130044 / 7200; // a batch every 24 s is 3,600 proofs a day
+  const own = chainResults([chain({ mode: "aggregated", batchIntervalSec: 24 })], p());
+  assert.ok(Math.abs(own.rows[0].addedBlobsPerBlock - (perDay + (1e6 * -40) / 130044 / 7200)) < 1e-12);
+  const slow = chainResults([chain({ mode: "aggregated", signedTxPerDay: 0.001, batchIntervalSec: 240 })], p());
+  assert.ok(Math.abs(slow.rows[0].addedBlobsPerBlock - perDay / 10) < 1e-9);
 });
 
 test("the excess resets to zero when it and the block's blobs fall short of the target, before the floor rule", () => {

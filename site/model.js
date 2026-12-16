@@ -33,11 +33,9 @@ export const FALLBACK = { inline: [[0, 6830, 6870], [1, 6810, 6850]], aggDeltaPe
 export const DEFAULTS = {
   scheme: "ls160",
   capacity: "bpo2",
-  profile: "standard", // leanSPHINCS signing profile: "standard" (2^10 kept top leaves) or "automated" (2^20)
-  // EIP-8288 aggregation as the OP Stack PoC measured it: one ~322 KB (compressed) root and seal per interval.
+  // Aggregation (future, EIP-8288-style): each L2 batch carries one aggregate proof, ~322 KB compressed as the
+  // EIP-8288 OP Stack proof of concept measured it.
   proofBytes: 322000,
-  intervalSec: 24,
-  sharedAggregator: false,
   elasticity: 1,
 };
 
@@ -58,17 +56,16 @@ export function inlineAddedBytes(c, p) {
   const curve = c.measured?.inline ?? p.fallback?.inline ?? FALLBACK.inline;
   const s = SCHEMES[p.scheme];
   const shift = s.sigBytes + s.pkBytes - MEASURED_SCHEME.sigBytes - MEASURED_SCHEME.pkBytes;
-  return interp(curve, c.pqShare, p.profile === "automated" ? 2 : 1) + shift;
+  return interp(curve, c.pqShare, 1) + shift; // column 1: the standard key profile
 }
 
-// A chain posts at most one proof per batch, so its proof interval is never shorter than its batch interval.
-export function proofBytesPerDay(p, batchIntervalSec = 0) {
-  return (p.proofBytes * 86400) / Math.max(p.intervalSec, batchIntervalSec);
+// One proof per batch: a chain that posts a batch every batchIntervalSec seconds posts a proof as often.
+export function proofBytesPerDay(p, batchIntervalSec) {
+  return (p.proofBytes * 86400) / batchIntervalSec;
 }
 
 // chains: [{ key, blobsPerDay, signedTxPerDay, usableBytesPerBlob, batchIntervalSec, measured, pqShare,
-//            mode: "inline" | "aggregated" | "cheapest", stateDiffs }]
-// "cheapest" picks, per chain, whichever of inline and aggregated adds fewer bytes.
+//            mode: "inline" | "aggregated", stateDiffs }]
 export function chainResults(chains, p) {
   const rows = chains.map((c) => {
     // A chain that posts state diffs carries no signatures in its blobs, and a chain that posts no Ethereum blobs
@@ -83,8 +80,8 @@ export function chainResults(chains, p) {
     const perTxAgg = (c.measured?.aggDeltaPerTx ?? p.fallback?.aggDeltaPerTx ?? FALLBACK.aggDeltaPerTx) + userOps * perSig;
     const inline = pqTxPerDay * perTx;
     const agg = pqTxPerDay * perTxAgg;
-    const proof = p.sharedAggregator ? 0 : proofBytesPerDay(p, c.batchIntervalSec);
-    const mode = c.mode === "cheapest" ? (inline <= agg + proof ? "inline" : "aggregated") : c.mode;
+    const proof = c.batchIntervalSec ? proofBytesPerDay(p, c.batchIntervalSec) : 0;
+    const mode = c.mode;
     let addedBytesPerDay = 0;
     let fixedBytesPerDay = 0;
     if (pqTxPerDay > 0 && mode === "inline") addedBytesPerDay = inline;
@@ -106,9 +103,7 @@ export function chainResults(chains, p) {
       addedBlobsPerBlock: addedBlobsPerDay / SLOTS_PER_DAY,
     };
   });
-  const sharedUsed = p.sharedAggregator && rows.some((r) => r.mode === "aggregated" && r.pqTxPerDay > 0);
-  const sharedBlobsPerBlock = sharedUsed ? proofBytesPerDay(p) / 130044 / SLOTS_PER_DAY : 0;
-  return { rows, sharedBlobsPerBlock };
+  return { rows };
 }
 
 export function floorPrice(baseFeeWei) {
@@ -195,11 +190,11 @@ export function blobFeeWei(bytes, p, usableBytesPerBlob) {
 // Everything the page shows, for one set of chains and parameters.
 export function run(chains, p, net) {
   const cap = CAPACITY[p.capacity];
-  const { rows, sharedBlobsPerBlock } = chainResults(chains, p);
-  const added = rows.reduce((s, r) => s + r.addedBlobsPerBlock, 0) + sharedBlobsPerBlock;
+  const { rows } = chainResults(chains, p);
+  const added = rows.reduce((s, r) => s + r.addedBlobsPerBlock, 0);
   const demand = net.baselineBlobsPerBlock + added;
   const floor = floorPrice(net.baseFeeWei);
   const pRef = Math.max(net.blobBaseFeeWei, floor);
   const eq = equilibrium({ demand, target: cap.target, pRef, floor, elasticity: p.elasticity });
-  return { cap, rows, sharedBlobsPerBlock, added, demand, floor, pRef, eq };
+  return { cap, rows, added, demand, floor, pRef, eq };
 }
