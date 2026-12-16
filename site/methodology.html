@@ -38,12 +38,25 @@
       <li><b>Find every signature.</b> It parses each batch down to the transactions and records where each ECDSA signature sits in the decompressed bytes.</li>
       <li><b>Find every sender.</b> It looks up each transaction on the chain's own RPC, by hash or by block position. The lookup fails loudly if a transaction count or recipient does not match, so a wrong decode cannot pass silently.</li>
       <li><b>Swap signatures.</b> Accounts move to PQ at random, with all their transactions, until the chosen share of transactions is reached. Each of their signatures is replaced by what an EIP-8141 frame transaction carries instead: the explicit 20-byte sender, a leanSPHINCS PROOF frame (verifier address, 32-byte key hash, zero message word, the 40-byte public key and the 6,772-byte signature) and the sender's VERIFY frame. The 6,772-byte signature is the 160-bit parameter set the lean-sphincs repository and core developers adopted on 14 December (<a href="https://eipsinsight.com/calls/acdt/107">ACDT #107</a>: security raised from 144 to 160 bits); the EIP-8141 text still specifies the earlier 143-bit set (36-byte key, 5,646-byte signature), which the scheme selector offers.</li>
-      <li><b>Recompress like the chain does.</b> The batch is recompressed with brotli at the quality that reproduces the size the chain actually posted (within 0.3% on every sampled batch), and cut into channels no larger than the chain posts today, estimating new signature bytes as incompressible. The difference in compressed bytes, divided by the PQ transactions, is the cost per PQ transaction.</li>
+      <li><b>Recompress like the chain does.</b> The compression algorithm is recorded in the batch: an OP Stack channel starts with a version byte (<code>0x01</code>: brotli, used since the Fjord upgrade; zlib before), and a Nitro batch payload starts with a header byte (<code>0x00</code>: brotli). The batcher's brotli quality is not recorded, so it is fitted: each batch is recompressed unchanged at quality 9, 10 and 11, and the quality whose output matches the size the chain posted is kept. Rebuilt unchanged, every sampled batch then comes out within 0.3% of its posted size, most of them exactly. The PQ version is recompressed at the same quality and cut into channels no larger than the chain posts today, estimating new signature bytes as incompressible. The difference in compressed bytes, divided by the PQ transactions, is the cost per PQ transaction.</li>
+      <li><b>One approximation.</b> Real batchers compress transactions as they arrive and close a channel when it is full; the pipeline compresses each channel in one pass at the same size limit. The unchanged rebuild matching the posted size shows the two agree, and the PQ version differs from it only in the swapped signature bytes.</li>
     </ol>
     <p>A leanSPHINCS signature is hash output, so it does not compress. A signer that signs several transactions in one batch saves very little: signatures from one key share only the top part of the hypertree. Eight real signatures from the lean-sphincs reference signer compress by 3.2%, and the batches use a structural model of the signature that reproduces this to 0.1%.</p>
 
     <h3>How much of the data is decoded</h3>
     <p>The byte cost of a PQ transaction is measured on a sample, not on every batch: 12 batches per chain over 18 days, 96 batches and about 349,000 transactions in all. In those batches every transaction is decoded and every ECDSA signature located, and the bytes the signatures take after compression are measured by removing them and recompressing. Signatures take about 64 to 68 of a transaction's 77 to 307 compressed bytes, a fifth to four fifths of today's blob data on these chains. The sample is extrapolated to all traffic with the chains' real blob counts and transaction counts (Dune, 6 months). Decoding every batch, several million blobs over six months, would not change the result: across the sampled batches the cost per PQ transaction stays within 1% of its mean on Base and within 3% on every chain, because it is set by the signature size, which does not compress.</p>
+
+    <h3>From bytes per transaction to blobs per block</h3>
+    <p>The measured cost per PQ transaction is then multiplied by the counted transactions. For Base at 10% adoption, on the last 10 days:</p>
+    <div class="table-wrap"><table class="worked">
+      <tr><td>Signed transactions per day (Dune)</td><td>10,963,779</td></tr>
+      <tr><td>× 10% PQ share</td><td>1,096,378 PQ transactions per day</td></tr>
+      <tr><td>× bytes per PQ transaction (6,874 per signature × 1.056 signatures, for ERC-4337 user operations)</td><td>7,259 bytes</td></tr>
+      <tr><td>= bytes added per day</td><td>7.96 GB</td></tr>
+      <tr><td>÷ 130,044 usable bytes per blob</td><td>61,196 blobs per day</td></tr>
+      <tr><td>÷ 7,200 blocks per day</td><td><b>8.5 blobs per block added</b> (Base posts 2.0 today)</td></tr>
+    </table></div>
+    <p>The page does this for every chain and adds the result to the network's real blobs, block by block, before running the fee rule.</p>
 
     <h3>2. How blob pricing works</h3>
     <p>All rollups buy blob space in one market. Each block has a target and a maximum number of blobs, and one fee per unit of blob gas (131,072 per blob) that every blob in the block pays.</p>

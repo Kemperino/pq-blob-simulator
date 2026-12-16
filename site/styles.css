@@ -79,3 +79,5 @@ tr.inactive td { color: #a3aac4; }
 .history canvas { height: 320px !important; }
 .navlink { display: inline-block; margin-top: 8px; color: #fff; font-weight: 600; text-decoration: none; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 4px 10px; }
 .navlink:hover { background: rgba(255,255,255,.12); }
+table.worked td:first-child { text-align: left; white-space: normal; }
+table.worked td:last-child { text-align: right; }
