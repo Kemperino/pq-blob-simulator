@@ -70,6 +70,10 @@
   <figure class="panel history"><figcaption>Six months of blob demand, with and without PQ</figcaption><canvas id="c-history"></canvas>
     <p class="note" id="history-note"></p></figure>
 
+  <figure class="panel history"><figcaption>Blob fee hour by hour, replayed with PQ</figcaption><canvas id="c-replay"></canvas>
+    <p class="note" id="replay-note"></p>
+    <p class="note">The real blocks run through the EIP-4844 fee rule with the scenario's PQ blobs added. Run with Ethereum's integer arithmetic, the same rule reproduces every one of the 1.3 million real blob fees exactly; the page uses floating point and hourly averages, which keeps it within a few percent.</p></figure>
+
   <section class="charts">
     <figure class="panel"><figcaption>Blob demand per block as PQ adoption grows</figcaption><canvas id="c-adoption"></canvas>
       <p class="note">All chains at the same PQ share. Dashed lines are the target and max of the selected capacity.</p></figure>
@@ -124,15 +128,16 @@
 
     <h3>4. What is assumed, not measured</h3>
     <ul>
-      <li><b>Elasticity.</b> No data shows how rollups would respond to a sustained higher blob fee, so the slider sets it.</li>
+      <li><b>Elasticity cannot be measured from history.</b> In the six months of blocks, the blob fee sat at the EIP-7918 floor in 98% of hours, and the highest hourly average was 10 times the floor. The fee has never stayed high long enough to see rollups post less: in the most expensive hours, blocks still carried 10 to 15 blobs. The slider therefore sets elasticity, and the fee results should be read across its range.</li>
       <li><b>Proof size under aggregation.</b> The default, 322 KB compressed per proof, comes from the EIP-8288 OP Stack proof of concept, which used earlier leanSPHINCS parameters.</li>
       <li><b>Frame format in L2 batches.</b> The measurement assumes L2s carry EIP-8141 proof frames as they are, without an L2-specific encoding.</li>
       <li><b>Who adopts.</b> Accounts adopt at random. Bots may adopt earlier or later than people, and the automated key profile is meant for them.</li>
-      <li><b>Not modelled:</b> L1 PQ transactions (they pay calldata, not blob gas), L2 execution gas, and rollups that move to other data layers.</li>
+      <li><b>Not modelled: the L1 link to the floor.</b> The blob fee cannot fall below the execution base fee ÷ 16 (EIP-7918), and today it sits at that floor. If PQ transactions on L1, each carrying about 6,900 bytes of calldata, raise the execution base fee, the blob fee floor rises in proportion: a doubled base fee doubles the floor, with no change in blob demand. How much L1 PQ adoption moves the base fee is outside this tool.</li>
+      <li><b>Not modelled:</b> L2 execution gas, and rollups that move to other data layers.</li>
     </ul>
 
     <h3>5. Data</h3>
-    <p>Daily blob counts, signed transactions and block data come from Dune for 16 June to 15 December 2026, all under the BPO2 parameters. An unlabeled OP Stack chain posting to <code>0x…ba7c4e</code> sent 7,000 to 21,000 blobs a day from 4 November to 5 December, more than Base, and then stopped. It caused most of November's congestion. It counts as background demand without PQ, and windows longer than 14 days still include it.</p>
+    <p>Daily blob counts, signed transactions and block data come from Dune for 16 June to 15 December 2026, all under the BPO2 parameters. An unlabeled OP Stack chain posting to <code>0x…ba7c4e</code> sent 7,000 to 21,000 blobs a day from 4 November to 5 December, more than Base, and then stopped. It caused most of November's congestion. It counts as background demand without PQ, and windows longer than 14 days still include it. Robinhood Chain launched its public mainnet on 1 July and reached full traffic on 8 July, so the 6-month window averages in its near-zero June traffic. X Layer is not indexed by Dune; its daily signed transactions come from 576 sampled blocks per day on its own RPC (about 1.5% standard error per day).</p>
     <ul id="sources" class="model"></ul>
   </section>
 </main>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULTS, inlineAddedBytes, chainResults, equilibrium, simulate, floorPrice } from "../site/model.js";
+import { DEFAULTS, CAPACITY, inlineAddedBytes, chainResults, equilibrium, simulate, floorPrice, replayHours } from "../site/model.js";
 
 const p = (over = {}) => ({ ...DEFAULTS, ...over });
 const measured = { inline: [[0.1, 6900, 6950], [1, 6800, 6850]], aggDeltaPerTx: -40 };
@@ -60,4 +60,14 @@ test("the simulated fee settles at the analytic equilibrium", () => {
   assert.ok(Math.abs(price.at(-1) / eq.price - 1) < 0.01);
   assert.ok(Math.abs(used.at(-1) - 14) < 0.1);
   assert.equal(equilibrium({ ...args, demand: 7, floor: 1e7 }).price, 1e7);
+});
+
+test("the hourly replay holds a fee steady at target demand and compounds it above", () => {
+  const cap = CAPACITY.bpo2;
+  const hours = Array.from({ length: 4 }, () => ({ blocks: 300, blobs: 14 * 300, fee: 1e8, baseFee: 0 }));
+  const flat = replayHours({ hours, added: [0, 0, 0, 0], cap, elasticity: 1, startFee: 1e8 });
+  assert.ok(Math.abs(flat.fee[3] / 1e8 - 1) < 1e-9);
+  // 7 blobs more per block with no response: the fee grows by exp(7 * 131072 / fraction) per block.
+  const up = replayHours({ hours, added: [7, 0, 0, 0], cap, elasticity: 0, startFee: 1e8 });
+  assert.ok(Math.abs(Math.log(up.fee[1] / 1e8) - (300 * 7 * 131072) / cap.updateFraction) < 1e-6);
 });

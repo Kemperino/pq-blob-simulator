@@ -13,6 +13,11 @@ frame, and recompresses the batch with the chain's own compressor.
 - `site/`: the static page. `model.js` is the whole cost model; `app.js` draws it; `data/snapshot.json` is its only data.
 - `pipeline/blobs/analyze.mjs`: decodes OP Stack channels (v0 and span batches) and Nitro batches from Blobscan,
   maps every transaction to its sender on the chain's RPC, and measures the compressed bytes of each scenario.
+- `pipeline/blobs/feehistory.mjs`: every Ethereum block of the last 6 months (blob fee, base fee, blobs) via
+  Alchemy's `eth_feeHistory`, aggregated per hour for the page's fee replay. `replay_check.mjs` runs them back
+  through the model's fee rule.
+- `pipeline/blobs/txhistory.mjs`: daily signed transactions for chains Dune does not index (X Layer), sampled from
+  576 blocks per day.
 - `pipeline/blobs/txcount.mjs`: signed transactions per day on each chain's RPC, from blocks sampled over 24 hours.
 - `pipeline/blobs/lib.mjs`: blob decoders, RLP, Keccak-256, and the structural model of leanSPHINCS signatures.
 - `pipeline/blobs/gen_signatures.py`, `check_signatures.mjs`: make real signatures with the lean-sphincs reference
@@ -22,6 +27,8 @@ frame, and recompresses the batch with the chain's own compressor.
 - `pipeline/build_snapshot.py`: merges `data/raw/` (and Dune results, when present) into `site/data/snapshot.json`.
 - `pipeline/scenarios.mjs`: prints the headline scenarios for the current snapshot.
 - `server.mjs`: serves `site/` on `PORT` (used by the Amp Box deployment).
+
+The Alchemy key is read from `~/.config/pq-blob-simulator/alchemy` and never printed.
 
 ## Refresh the data
 

@@ -117,6 +117,14 @@ export function equilibrium({ demand, target, pRef, floor, elasticity }) {
   return { price: Math.max(floor, pRef * (demand / target) ** (1 / elasticity)), pricedOut: demand - target };
 }
 
+// One EIP-4844 excess update with the EIP-7918 reserve price, from a block's excess, blobs used, and base fee.
+export function nextExcess(excess, used, baseFeeWei, { target, max, updateFraction }) {
+  const p = MIN_BLOB_BASE_FEE * Math.exp(excess / updateFraction);
+  if (BLOB_BASE_COST * baseFeeWei > GAS_PER_BLOB * p) return excess + (used * GAS_PER_BLOB * (max - target)) / max;
+  return Math.max(0, excess + (used - target) * GAS_PER_BLOB);
+}
+export const feeAt = (excess, updateFraction) => MIN_BLOB_BASE_FEE * Math.exp(excess / updateFraction);
+
 // Block-by-block EIP-4844 fee update with the EIP-7918 reserve price. Demand is continuous (fractional blobs).
 export function simulate({ demand, target, max, updateFraction, pRef, baseFeeWei, elasticity, blocks }) {
   let excess = updateFraction * Math.log(Math.max(pRef, MIN_BLOB_BASE_FEE) / MIN_BLOB_BASE_FEE);
@@ -128,13 +136,33 @@ export function simulate({ demand, target, max, updateFraction, pRef, baseFeeWei
     const u = Math.min(max, want);
     price.push(p);
     used.push(u);
-    if (BLOB_BASE_COST * baseFeeWei > GAS_PER_BLOB * p) {
-      excess += (u * GAS_PER_BLOB * (max - target)) / max;
-    } else {
-      excess = Math.max(0, excess + (u - target) * GAS_PER_BLOB);
-    }
+    excess = nextExcess(excess, u, baseFeeWei, { target, max, updateFraction });
   }
   return { price, used };
+}
+
+// Replays real hourly demand through the fee controller, block by block. hours: [{ blocks, blobs, fee, baseFee }]
+// (fee = the hour's actual mean blob fee, baseFee = its median execution base fee); added: blobs per block PQ adds in
+// each hour. Demand above what the hour really paid falls with elasticity: (fee / actual fee)^-elasticity.
+// Returns each hour's mean replayed fee and mean blobs included per block.
+export function replayHours({ hours, added, cap, elasticity, startFee }) {
+  let excess = cap.updateFraction * Math.log(Math.max(startFee, MIN_BLOB_BASE_FEE));
+  const fee = new Float64Array(hours.length), used = new Float64Array(hours.length);
+  for (let h = 0; h < hours.length; h++) {
+    const { blocks, blobs, fee: ref, baseFee } = hours[h];
+    const demand = blobs / blocks + (added[h] || 0);
+    let feeSum = 0, usedSum = 0;
+    for (let b = 0; b < blocks; b++) {
+      const p = feeAt(excess, cap.updateFraction);
+      const u = Math.min(cap.max, p <= ref ? demand : demand * (p / ref) ** -elasticity);
+      feeSum += p;
+      usedSum += u;
+      excess = nextExcess(excess, u, baseFee, cap);
+    }
+    fee[h] = feeSum / blocks;
+    used[h] = usedSum / blocks;
+  }
+  return { fee, used };
 }
 
 // Wei of blob fee for `bytes` of batch data at blob price `p` (blobs are paid whole; this assumes full blobs).

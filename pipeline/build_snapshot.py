@@ -71,6 +71,15 @@ def main():
     dune_tx = dune_csv("tx_daily")
     dune_blobs = dune_csv("blobs_daily")
     dune_net = dune_csv("network_daily")
+    # Chains Dune does not index (X Layer): daily counts sampled from their own RPC (pipeline/blobs/txhistory.mjs),
+    # merged in as one more column.
+    for c in chains:
+        path = os.path.join(RAW, f"{c['key']}_tx_daily.csv")
+        if dune_tx and os.path.exists(path):
+            lines = [l.split(",") for l in open(path).read().splitlines() if l and not l.startswith(("#", "day"))]
+            extra = {l[0]: float(l[1]) for l in lines}
+            for r in dune_tx:
+                r[c["key"]] = extra.get(r["day"], 0.0)
 
     sources = []
     if gp:
@@ -142,7 +151,7 @@ def main():
         tc = (txcounts or {}).get(c["key"])
         if c["dune"] and c["dune"] in dune_txs:
             row["signedTxPerDay"] = dune_txs[c["dune"]]
-            src["signedTx"] = f"Dune, {WINDOW_DAYS} d"
+            src["signedTx"] = f"{c.get('txSource', 'Dune')}, {WINDOW_DAYS} d"
             if tc:
                 row["rpcSignedTxPerDay"] = tc["signedPerDay"]
             if row["blobsPerDay"]:
@@ -212,6 +221,14 @@ def main():
                                   "signedTx": [by_day[d].get(c["dune"], 0) for d in days] if c["dune"] in by_day[days[0]] else None}
                        for c in chains if c["key"] in blobs_by_day[days[0]] or c["dune"] in by_day[days[0]]},
         }
+    # Hourly blocks, blobs, mean blob fee and median base fee for the in-page replay (pipeline/blobs/feehistory.mjs).
+    hourly = load("hourly.json")
+    if history and hourly:
+        rows = hourly["hourly"]
+        history["hourly"] = {"start": rows[0][0], "blocks": [r[1] for r in rows], "blobs": [r[2] for r in rows],
+                             "fee": [r[3] for r in rows], "baseFee": [r[5] for r in rows]}
+        sources.append({"name": "Ethereum blocks (Alchemy)", "what": f"blob fee, base fee and blobs of all {hourly['blocks']:,} blocks, aggregated per hour",
+                        "window": f"{len(rows)} hours", "fetchedAt": hourly["fetchedAt"]})
     snap = {"generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "dune": dune_tx is not None,
             "windowDays": WINDOW_DAYS, "sources": sources, "network": net, "chains": out_chains, "history": history}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

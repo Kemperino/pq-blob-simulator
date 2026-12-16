@@ -8,7 +8,8 @@
 // sender of every transaction on the chain's own RPC. It then rebuilds each batch with the signatures replaced,
 // recompresses it with the chain's compressor at the setting that reproduces its real size, splits it into channels
 // no larger than the chain posts today, and records the compressed bytes. Results go to data/raw/blobs/<chain>.json.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import * as L from "./lib.mjs";
 
@@ -28,6 +29,12 @@ export const CHAINS = {
   arbitrum: { stack: "arb", blobscan: "arbitrum", rpc: "https://arbitrum-one-rpc.publicnode.com" },
   robinhood: { stack: "arb", blobscan: "robinhood", rpc: "https://rpc.mainnet.chain.robinhood.com", rpcChunk: 10 },
 };
+
+// Alchemy endpoints, used when ~/.config/pq-blob-simulator/alchemy holds a key; the public RPCs above otherwise.
+const ALCHEMY = { base: "base", optimism: "opt", ink: "ink", unichain: "unichain", worldchain: "worldchain", xlayer: "xlayer", arbitrum: "arb", robinhood: "robinhood" };
+const KEY_FILE = `${homedir()}/.config/pq-blob-simulator/alchemy`;
+const ALCHEMY_KEY = existsSync(KEY_FILE) ? readFileSync(KEY_FILE, "utf8").trim() : null;
+export const rpcFor = (name) => (ALCHEMY_KEY && ALCHEMY[name] ? `https://${ALCHEMY[name]}-mainnet.g.alchemy.com/v2/${ALCHEMY_KEY}` : CHAINS[name].rpc);
 
 const SHARES = [0.01, 0.1, 0.5, 1];
 const SETTINGS = [[9, 22], [10, 22], [11, 22]];
@@ -147,19 +154,19 @@ async function findGenesis(rpc) {
 async function attachSenders(cfg, batch) {
   const hashed = batch.txs.filter((t) => t.hash);
   if (hashed.length) {
-    const res = await L.rpcBatch(cfg.rpc, hashed.map((t) => ["eth_getTransactionByHash", [t.hash]]), cfg.rpcChunk ?? 50);
+    const res = await L.rpcBatch(rpcFor(cfg.name), hashed.map((t) => ["eth_getTransactionByHash", [t.hash]]), cfg.rpcChunk ?? 50);
     res.forEach((r, i) => {
       if (!r) throw new Error(`transaction ${hashed[i].hash} not found: decoding is wrong`);
       Object.assign(hashed[i], describe(r));
     });
   }
   if (!batch.spans?.length) return;
-  if (cfg.genesis === "search") cfg.genesis = await findGenesis(cfg.rpc);
+  if (cfg.genesis === "search") cfg.genesis = await findGenesis(rpcFor(cfg.name));
   const spanTxs = batch.txs.filter((t) => t.span);
   let k = 0;
   for (const sb of batch.spans) {
     const start = cfg.genesis.number + sb.relTs / cfg.genesis.blockTime;
-    const blocks = await L.rpcBatch(cfg.rpc, sb.blockTxCounts.map((_, i) => ["eth_getBlockByNumber", ["0x" + (start + i).toString(16), true]]), 10);
+    const blocks = await L.rpcBatch(rpcFor(cfg.name), sb.blockTxCounts.map((_, i) => ["eth_getBlockByNumber", ["0x" + (start + i).toString(16), true]]), 10);
     let j = 0;
     blocks.forEach((b, i) => {
       const user = b.transactions.filter((t) => t.type !== "0x7e");
@@ -217,7 +224,7 @@ function channelled({ buf, sizes }, cap, [q, w], ratio) {
 }
 
 async function analyze(name, nBatches) {
-  const cfg = CHAINS[name];
+  const cfg = { ...CHAINS[name], name };
   // An OP channel can span consecutive blob transactions, so each OP group takes three and keeps one complete channel.
   const groups = await blobTxs(cfg.blobscan, nBatches, cfg.stack === "op" ? 3 : 1);
   const txs = groups.flat();

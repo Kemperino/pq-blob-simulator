@@ -1,4 +1,4 @@
-import { DEFAULTS, SCHEMES, CAPACITY, run, simulate, blobFeeWei, proofBytesPerDay } from "./model.js";
+import { DEFAULTS, SCHEMES, CAPACITY, run, simulate, blobFeeWei, proofBytesPerDay, replayHours } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 const SHARES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
@@ -259,6 +259,7 @@ function renderHistory() {
     over.push({ x: d, y: (100 * h.blocksOverTarget[i]) / h.blocks[i] });
   });
   const daysOver = withPq.filter((p) => p.y > cap.target).length;
+  if (h.hourly) renderFeeReplay(withPq.map((p, i) => p.y - actual[i].y));
   $("history-note").textContent = `With this scenario, average demand would have exceeded the target on ${daysOver} of ${h.days.length} days. Shaded: the share of blocks that were already over the target that day. Data window for the other charts: the last ${state.windowDays} days.`;
   const ts = (d) => Date.parse(d + "T00:00:00Z");
   chart("c-history", {
@@ -276,6 +277,46 @@ function renderHistory() {
         y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: "% of blocks over target" } } },
       plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } },
         tooltip: { callbacks: { title: (items) => new Date(items[0].parsed.x).toISOString().slice(0, 10) } } } },
+  });
+}
+
+// Hour by hour over six months: the blob fee Ethereum charged, and the fee the same blocks would have produced with
+// the scenario's PQ blobs added. Each day's added blobs are spread over its hours in proportion to that hour's blobs.
+function renderFeeReplay(addedPerDay) {
+  const h = snap.history, H = h.hourly, cap = CAPACITY[state.capacity];
+  const day0 = Date.parse(h.days[0] + "T00:00:00Z") / 1000;
+  const hours = H.blocks.map((b, i) => ({ blocks: b, blobs: H.blobs[i], fee: H.fee[i], baseFee: H.baseFee[i] }));
+  const dayMean = addedPerDay.map((_, d) => {
+    let bl = 0, bk = 0;
+    for (let i = d * 24; i < d * 24 + 24 && i < hours.length; i++) { bl += hours[i].blobs; bk += hours[i].blocks; }
+    return bl / bk;
+  });
+  const added = hours.map((x, i) => {
+    const d = Math.floor((H.start + i * 3600 - day0) / 86400);
+    return d >= 0 && d < addedPerDay.length ? (addedPerDay[d] * (x.blobs / x.blocks)) / dayMean[d] : 0;
+  });
+  const r = replayHours({ hours, added, cap, elasticity: state.elasticity, startFee: H.fee[0] });
+  const q = (arr, p) => { const a = Float64Array.from(arr).sort(); return a[Math.floor(p * (a.length - 1))]; };
+  const atFloor = (fees) => fees.filter((f, i) => f < 1.5 * (H.baseFee[i] / 16)).length / fees.length;
+  const g = (w) => (w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
+  $("replay-note").innerHTML = `Median hourly blob fee <b>${g(q(H.fee, 0.5))}</b> actual → <b>${g(q(r.fee, 0.5))}</b> with PQ; ` +
+    `99th percentile ${g(q(H.fee, 0.99))} → ${g(q(r.fee, 0.99))}. Hours at the floor: ${fmt(atFloor(H.fee) * 100, 0)}% → ${fmt(atFloor([...r.fee]) * 100, 0)}%. ` +
+    `Replay of ${int(H.blocks.reduce((a, x) => a + x, 0))} blocks at elasticity ${fmt(state.elasticity, 2)}.`;
+  const t0 = H.start * 1000;
+  // Plot every 6th hour to keep the chart light.
+  const pts = (arr) => Array.from({ length: Math.ceil(arr.length / 6) }, (_, k) => ({ x: t0 + k * 6 * 3600000, y: arr[k * 6] / 1e9 }));
+  chart("c-replay", {
+    type: "line",
+    data: { datasets: [
+      line("Blob fee, actual", pts(H.fee), COLORS[1], { borderWidth: 1 }),
+      line("Blob fee with PQ in this scenario", pts([...r.fee]), COLORS[3], { borderWidth: 1 }),
+      line("EIP-7918 floor", pts(H.baseFee.map((b) => b / 16)), "#94a3b8", { borderDash: [4, 3], borderWidth: 1 }),
+    ] },
+    options: { animation: false, maintainAspectRatio: false,
+      scales: { x: { type: "linear", min: t0, max: t0 + H.fee.length * 3600000, ticks: { callback: (v) => new Date(v).toISOString().slice(5, 10), maxTicksLimit: 12 } },
+        y: { type: "logarithmic", title: { display: true, text: "gwei per blob gas (log)" } } },
+      plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { title: (items) => new Date(items[0].parsed.x).toISOString().slice(0, 13).replace("T", " ") + ":00 UTC" } } } },
   });
 }
 

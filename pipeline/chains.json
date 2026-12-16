@@ -77,9 +77,10 @@
       "stack": "OP Stack",
       "growthepie": null,
       "blobscan": "xlayer",
-      "dune": null,
+      "dune": "xlayer",
       "usableBytesPerBlob": 130044,
-      "batchFormat": "OP span batch"
+      "batchFormat": "OP span batch",
+      "txSource": "X Layer RPC (Alchemy), 576 blocks per day"
     },
     {
       "key": "soneium",
