@@ -55,9 +55,10 @@ async function blobscan(url, ok) {
   }
 }
 
-// `count` groups of `perGroup` consecutive blob transactions, spread evenly over the last 24 hours: batch contents
-// change over the day (OP Mainnet swings from a few large-calldata transactions to thousands of small ones).
-async function blobTxs(rollup, count, perGroup) {
+// `count` groups of `perGroup` consecutive blob transactions, spread evenly over the last `spanDays` days: batch
+// contents change over the day and between days (OP Mainnet swings from a few large-calldata transactions to
+// thousands of small ones). Blobscan keeps blob data past the ~18 days nodes keep it.
+async function blobTxs(rollup, count, perGroup, spanDays) {
   const page = async (p) => (await blobscan(`https://api.blobscan.com/transactions?rollups=${rollup}&ps=25&p=${p}`, (r) => Array.isArray(r.transactions))).transactions;
   const first = await page(1);
   // Blob transactions per day from the spacing of the first page.
@@ -65,7 +66,7 @@ async function blobTxs(rollup, count, perGroup) {
   const perDay = (first.length - 1) / ((t(first[0]) - t(first.at(-1))) / 86400000);
   const groups = [];
   for (let k = 0; k < count; k++) {
-    const idx = Math.floor((k * perDay) / count);
+    const idx = Math.floor((k * perDay * spanDays) / count);
     const txs = idx === 0 ? first : await page(Math.floor(idx / 25) + 1);
     const at = idx % 25;
     groups.push(txs.slice(at, at + perGroup).length === perGroup ? txs.slice(at, at + perGroup) : txs.slice(-perGroup));
@@ -223,15 +224,15 @@ function channelled({ buf, sizes }, cap, [q, w], ratio) {
   return total;
 }
 
-async function analyze(name, nBatches) {
+async function analyze(name, nBatches, spanDays) {
   const cfg = { ...CHAINS[name], name };
   // An OP channel can span consecutive blob transactions, so each OP group takes three and keeps one complete channel.
-  const groups = await blobTxs(cfg.blobscan, nBatches, cfg.stack === "op" ? 3 : 1);
+  const groups = await blobTxs(cfg.blobscan, nBatches, cfg.stack === "op" ? 3 : 1, spanDays);
   const txs = groups.flat();
   const batches = [];
   for (const g of groups) {
     const got = cfg.stack === "op" ? await opBatches(g) : await arbBatches(g);
-    if (got.length) batches.push(got[0]);
+    if (got.length) batches.push({ ...got[0], time: g[0].blockTimestamp });
   }
   if (!batches.length) throw new Error("no complete batch in sample");
   const results = [];
@@ -268,7 +269,7 @@ async function analyze(name, nBatches) {
     const types = {};
     for (const t of b.txs) types[t.type] = (types[t.type] || 0) + 1;
     const r = {
-      batch: b.id, blobs: b.blobs, txs: n, rawBytes: b.raw.length, postedBytes: b.compressedSize,
+      batch: b.id, time: b.time, blobs: b.blobs, txs: n, rawBytes: b.raw.length, postedBytes: b.compressedSize,
       compressor: { quality: best.s[0], lgwin: best.s[1], oneShotBytes: best.size, recompressedBytes: c0 },
       senders: bySender.size, repeatShare: 1 - bySender.size / n,
       topSenderShare: Math.max(...bySender.values()) / n,
@@ -281,14 +282,16 @@ async function analyze(name, nBatches) {
     results.push(r);
   }
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(new URL(`${name}.json`, OUT), JSON.stringify({ chain: name, fetchedAt: new Date().toISOString(), sampleBlobTxs: txs.map((t) => t.hash), batches: results }, null, 1));
+  writeFileSync(new URL(`${name}.json`, OUT), JSON.stringify({ chain: name, fetchedAt: new Date().toISOString(), spanDays, sampleBlobTxs: txs.map((t) => t.hash), batches: results }, null, 1));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const nIdx = args.indexOf("--batches");
-  const nBatches = nIdx >= 0 ? Number(args.splice(nIdx, 2)[1]) : 6;
+  const nBatches = nIdx >= 0 ? Number(args.splice(nIdx, 2)[1]) : 12;
+  const dIdx = args.indexOf("--days");
+  const spanDays = dIdx >= 0 ? Number(args.splice(dIdx, 2)[1]) : 18;
   for (const name of args.length ? args : Object.keys(CHAINS)) {
-    try { await analyze(name, nBatches); } catch (e) { console.error(name, "failed:", e.stack); }
+    try { await analyze(name, nBatches, spanDays); } catch (e) { console.error(name, "failed:", e.stack); }
   }
 }

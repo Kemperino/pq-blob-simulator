@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-16T13:27:32+00:00",
+ "generatedAt": "2026-12-16T13:39:51+00:00",
  "dune": true,
  "windowDays": 14,
  "sources": [
@@ -6857,6 +6857,8 @@
   },
   "hourly": {
    "start": 1781568000,
+   "firstFee": 2904291.0,
+   "blockCount": 1312802,
    "blocks": [
     300,
     300,

@@ -72,7 +72,7 @@
 
   <figure class="panel history"><figcaption>Blob fee hour by hour, replayed with PQ</figcaption><canvas id="c-replay"></canvas>
     <p class="note" id="replay-note"></p>
-    <p class="note">The real blocks run through the EIP-4844 fee rule with the scenario's PQ blobs added. Run with Ethereum's integer arithmetic, the same rule reproduces every one of the 1.3 million real blob fees exactly; the page uses floating point and hourly averages, which keeps it within a few percent.</p></figure>
+    <p class="note">Every real block runs through the EIP-4844 fee rule with its real blobs and base fee, plus the scenario's PQ blobs. With Ethereum's integer arithmetic the rule reproduces all 1.3 million real blob fees exactly. The page uses floating point: without PQ it matches the real hourly fee within 1.1% in 90% of hours and within 2.5% in 99%.</p></figure>
 
   <section class="charts">
     <figure class="panel"><figcaption>Blob demand per block as PQ adoption grows</figcaption><canvas id="c-adoption"></canvas>

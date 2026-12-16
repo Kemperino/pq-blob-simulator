@@ -64,6 +64,19 @@ def batch_measurement(key):
     }
 
 
+def write_block_file(path, n):
+    """site/data/blocks.bin.gz: the first n blocks of data/raw/blocks.bin (the full hours) as one byte of blobs
+    per block, then a uint16 per block of the base fee on a log scale from 1e6 to 1e12 wei (decodeBlocks in
+    site/model.js)."""
+    import gzip, math, struct
+    raw = open(path, "rb").read()
+    lo, hi = math.log(1e6), math.log(1e12)
+    blobs = bytes(raw[i * 17] for i in range(n))
+    enc = struct.pack(f"<{n}H", *(round((math.log(max(struct.unpack_from("<d", raw, i * 17 + 9)[0], 1e6)) - lo) / (hi - lo) * 65535) for i in range(n)))
+    out = os.path.join(ROOT, "site", "data", "blocks.bin.gz")
+    open(out, "wb").write(gzip.compress(blobs + enc, 9, mtime=0))
+
+
 def main():
     chains = json.load(open(os.path.join(ROOT, "pipeline", "chains.json")))["chains"]
     gp, bs, rpc, price = load("growthepie.json"), load("blobscan.json"), load("rpc.json"), load("price.json")
@@ -223,9 +236,13 @@ def main():
         }
     # Hourly blocks, blobs, mean blob fee and median base fee for the in-page replay (pipeline/blobs/feehistory.mjs).
     hourly = load("hourly.json")
-    if history and hourly:
+    blocks_path = os.path.join(RAW, "blocks.bin")
+    if history and hourly and os.path.exists(blocks_path):
         rows = hourly["hourly"]
-        history["hourly"] = {"start": rows[0][0], "blocks": [r[1] for r in rows], "blobs": [r[2] for r in rows],
+        write_block_file(blocks_path, sum(r[1] for r in rows))
+        import struct
+        first_fee = struct.unpack_from("<d", open(blocks_path, "rb").read(17), 1)[0]
+        history["hourly"] = {"start": rows[0][0], "firstFee": first_fee, "blockCount": sum(r[1] for r in rows), "blocks": [r[1] for r in rows], "blobs": [r[2] for r in rows],
                              "fee": [r[3] for r in rows], "baseFee": [r[5] for r in rows]}
         sources.append({"name": "Ethereum blocks (Alchemy)", "what": f"blob fee, base fee and blobs of all {hourly['blocks']:,} blocks, aggregated per hour",
                         "window": f"{len(rows)} hours", "fetchedAt": hourly["fetchedAt"]})

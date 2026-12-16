@@ -1,4 +1,4 @@
-import { DEFAULTS, SCHEMES, CAPACITY, run, simulate, blobFeeWei, proofBytesPerDay, replayHours } from "./model.js";
+import { DEFAULTS, SCHEMES, CAPACITY, run, simulate, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 const SHARES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
@@ -6,7 +6,7 @@ const COLORS = ["#627eea", "#2b2f77", "#38bdf8", "#e0457b", "#a78bfa", "#0ea5e9"
 const ELASTICITY_COLORS = ["#e0457b", "#a78bfa", "#627eea", "#2b2f77"];
 
 const state = { ...DEFAULTS, share: 0.1, mode: "inline", overrides: {}, windowDays: 14 };
-let snap, baseNet, net, winChains, charts = {};
+let snap, baseNet, net, winChains, blockData, charts = {};
 
 const fmt = (x, d = 1) => (x == null || !isFinite(x) ? "–" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const int = (x) => (x == null ? "–" : Math.round(x).toLocaleString("en-US"));
@@ -295,13 +295,14 @@ function renderFeeReplay(addedPerDay) {
     const d = Math.floor((H.start + i * 3600 - day0) / 86400);
     return d >= 0 && d < addedPerDay.length ? (addedPerDay[d] * (x.blobs / x.blocks)) / dayMean[d] : 0;
   });
-  const r = replayHours({ hours, added, cap, elasticity: state.elasticity, startFee: H.fee[0] });
+  if (!blockData) return;
+  const r = replayBlocks({ ...blockData, hourBlocks: H.blocks, added, cap, elasticity: state.elasticity, startFee: H.firstFee ?? H.fee[0] });
   const q = (arr, p) => { const a = Float64Array.from(arr).sort(); return a[Math.floor(p * (a.length - 1))]; };
   const atFloor = (fees) => fees.filter((f, i) => f < 1.5 * (H.baseFee[i] / 16)).length / fees.length;
   const g = (w) => (w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
   $("replay-note").innerHTML = `Median hourly blob fee <b>${g(q(H.fee, 0.5))}</b> actual → <b>${g(q(r.fee, 0.5))}</b> with PQ; ` +
     `99th percentile ${g(q(H.fee, 0.99))} → ${g(q(r.fee, 0.99))}. Hours at the floor: ${fmt(atFloor(H.fee) * 100, 0)}% → ${fmt(atFloor([...r.fee]) * 100, 0)}%. ` +
-    `Replay of ${int(H.blocks.reduce((a, x) => a + x, 0))} blocks at elasticity ${fmt(state.elasticity, 2)}.`;
+    `Replay of ${int(H.blockCount)} real blocks at elasticity ${fmt(state.elasticity, 2)}.`;
   const t0 = H.start * 1000;
   // Plot every 6th hour to keep the chart light.
   const pts = (arr) => Array.from({ length: Math.ceil(arr.length / 6) }, (_, k) => ({ x: t0 + k * 6 * 3600000, y: arr[k * 6] / 1e9 }));
@@ -333,7 +334,11 @@ function bind() {
   $("share").value = state.share * 100;
   const on = (id, fn, ev = "input") => $(id).addEventListener(ev, (e) => { fn(e.target); render(); });
   on("share", (t) => (state.share = t.value / 100));
-  on("window", (t) => { state.windowDays = +t.value; applyWindow(); }, "change");
+  on("window", (t) => { state.windowDays = +t.value; applyWindow();
+if (snap.history?.hourly) {
+  // Every block of the history, for the fee replay (about 3 MB); the page renders without it first.
+  fetch("data/blocks.bin").then((r) => r.arrayBuffer()).then((b) => { blockData = decodeBlocks(b, snap.history.hourly.blockCount); render(); });
+} }, "change");
   if (!snap.history) $("window").closest("label").style.display = "none";
   on("mode", (t) => (state.mode = t.value), "change");
   on("scheme", (t) => (state.scheme = t.value), "change");
@@ -365,6 +370,10 @@ function renderSources() {
 snap = await (await fetch("data/snapshot.json")).json();
 baseNet = { ...snap.network, blobBaseFeeWei: snap.network.blobBaseFeeMedianWei, baseFeeWei: snap.network.baseFeeMedianWei };
 applyWindow();
+if (snap.history?.hourly) {
+  // Every block of the history, for the fee replay (about 3 MB); the page renders without it first.
+  fetch("data/blocks.bin").then((r) => r.arrayBuffer()).then((b) => { blockData = decodeBlocks(b, snap.history.hourly.blockCount); render(); });
+}
 bind();
 renderSources();
 render();
