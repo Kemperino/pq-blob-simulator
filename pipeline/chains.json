@@ -1,20 +1,150 @@
 {
-  "_comment": "Chains the simulator models. growthepie and blobscan are the keys in those APIs; dune is the blockchain name in Dune's evms.transactions. usableBytesPerBlob is the payload one blob carries for that stack (OP Stack 130,044; Arbitrum Nitro 31 bytes x 4096 field elements).",
+  "_comment": "Chains the simulator models. growthepie and blobscan are the keys in those APIs; dune is the blockchain name in Dune's evms.transactions. usableBytesPerBlob is the payload one blob carries for that stack (OP Stack 130,044; Arbitrum Nitro 31 bytes per field element plus 6 spare bits, 130,048).",
   "chains": [
-    {"key": "base", "name": "Base", "stack": "OP Stack", "growthepie": "base", "blobscan": "base", "dune": "base", "usableBytesPerBlob": 130044},
-    {"key": "robinhood", "name": "Robinhood Chain", "stack": "Arbitrum Orbit", "growthepie": "robinhood", "blobscan": "robinhood", "dune": "robinhood", "usableBytesPerBlob": 126976},
-    {"key": "arbitrum", "name": "Arbitrum One", "stack": "Arbitrum", "growthepie": "arbitrum", "blobscan": "arbitrum", "dune": "arbitrum", "usableBytesPerBlob": 126976},
-    {"key": "optimism", "name": "OP Mainnet", "stack": "OP Stack", "growthepie": "optimism", "blobscan": "optimism", "dune": "optimism", "usableBytesPerBlob": 130044},
-    {"key": "worldchain", "name": "World Chain", "stack": "OP Stack", "growthepie": "worldchain", "blobscan": "world", "dune": "worldchain", "usableBytesPerBlob": 130044},
-    {"key": "ink", "name": "Ink", "stack": "OP Stack", "growthepie": "ink", "blobscan": "ink", "dune": "ink", "usableBytesPerBlob": 130044},
-    {"key": "unichain", "name": "Unichain", "stack": "OP Stack", "growthepie": "unichain", "blobscan": "unichain", "dune": "unichain", "usableBytesPerBlob": 130044},
-    {"key": "xlayer", "name": "X Layer", "stack": "OP Stack", "growthepie": null, "blobscan": "xlayer", "dune": null, "usableBytesPerBlob": 130044},
-    {"key": "soneium", "name": "Soneium", "stack": "OP Stack", "growthepie": "soneium", "blobscan": "soneium", "dune": "soneium", "usableBytesPerBlob": 130044},
-    {"key": "celo", "name": "Celo", "stack": "OP Stack", "growthepie": "celo", "blobscan": "celo", "dune": "celo", "usableBytesPerBlob": 130044},
-    {"key": "megaeth", "name": "MegaETH", "stack": "OP Stack", "growthepie": "megaeth", "blobscan": "megaeth", "dune": null, "usableBytesPerBlob": 130044},
-    {"key": "scroll", "name": "Scroll", "stack": "ZK (posts transactions)", "growthepie": "scroll", "blobscan": "scroll", "dune": "scroll", "usableBytesPerBlob": 126976},
-    {"key": "linea", "name": "Linea", "stack": "ZK (posts transactions)", "growthepie": "linea", "blobscan": "linea", "dune": "linea", "usableBytesPerBlob": 126976},
-    {"key": "starknet", "name": "Starknet", "stack": "ZK (posts state diffs)", "growthepie": "starknet", "blobscan": "starknet", "dune": null, "usableBytesPerBlob": 126976, "stateDiffs": true},
-    {"key": "zksync", "name": "ZKsync Era", "stack": "ZK (posts state diffs)", "growthepie": "zksync_era", "blobscan": "zksync", "dune": "zksync", "usableBytesPerBlob": 126976, "stateDiffs": true}
+    {
+      "key": "base",
+      "name": "Base",
+      "stack": "OP Stack",
+      "growthepie": "base",
+      "blobscan": "base",
+      "dune": "base",
+      "usableBytesPerBlob": 130044,
+      "batchFormat": "OP v0, whole txs"
+    },
+    {
+      "key": "robinhood",
+      "name": "Robinhood Chain",
+      "stack": "Arbitrum Orbit",
+      "growthepie": "robinhood",
+      "blobscan": "robinhood",
+      "dune": "robinhood",
+      "usableBytesPerBlob": 130048,
+      "batchFormat": "Nitro, whole txs"
+    },
+    {
+      "key": "arbitrum",
+      "name": "Arbitrum One",
+      "stack": "Arbitrum",
+      "growthepie": "arbitrum",
+      "blobscan": "arbitrum",
+      "dune": "arbitrum",
+      "usableBytesPerBlob": 130048,
+      "batchFormat": "Nitro, whole txs"
+    },
+    {
+      "key": "optimism",
+      "name": "OP Mainnet",
+      "stack": "OP Stack",
+      "growthepie": "optimism",
+      "blobscan": "optimism",
+      "dune": "optimism",
+      "usableBytesPerBlob": 130044,
+      "batchFormat": "OP span batch"
+    },
+    {
+      "key": "worldchain",
+      "name": "World Chain",
+      "stack": "OP Stack",
+      "growthepie": "worldchain",
+      "blobscan": "world",
+      "dune": "worldchain",
+      "usableBytesPerBlob": 130044,
+      "batchFormat": "OP span batch"
+    },
+    {
+      "key": "ink",
+      "name": "Ink",
+      "stack": "OP Stack",
+      "growthepie": "ink",
+      "blobscan": "ink",
+      "dune": "ink",
+      "usableBytesPerBlob": 130044,
+      "batchFormat": "OP span batch"
+    },
+    {
+      "key": "unichain",
+      "name": "Unichain",
+      "stack": "OP Stack",
+      "growthepie": "unichain",
+      "blobscan": "unichain",
+      "dune": "unichain",
+      "usableBytesPerBlob": 130044,
+      "batchFormat": "OP span batch"
+    },
+    {
+      "key": "xlayer",
+      "name": "X Layer",
+      "stack": "OP Stack",
+      "growthepie": null,
+      "blobscan": "xlayer",
+      "dune": null,
+      "usableBytesPerBlob": 130044,
+      "batchFormat": "OP span batch"
+    },
+    {
+      "key": "soneium",
+      "name": "Soneium",
+      "stack": "OP Stack",
+      "growthepie": "soneium",
+      "blobscan": "soneium",
+      "dune": "soneium",
+      "usableBytesPerBlob": 130044
+    },
+    {
+      "key": "celo",
+      "name": "Celo",
+      "stack": "OP Stack",
+      "growthepie": "celo",
+      "blobscan": "celo",
+      "dune": "celo",
+      "usableBytesPerBlob": 130044
+    },
+    {
+      "key": "megaeth",
+      "name": "MegaETH",
+      "stack": "OP Stack",
+      "growthepie": "megaeth",
+      "blobscan": "megaeth",
+      "dune": null,
+      "usableBytesPerBlob": 130044
+    },
+    {
+      "key": "scroll",
+      "name": "Scroll",
+      "stack": "ZK, tx data",
+      "growthepie": "scroll",
+      "blobscan": "scroll",
+      "dune": "scroll",
+      "usableBytesPerBlob": 126976
+    },
+    {
+      "key": "linea",
+      "name": "Linea",
+      "stack": "ZK, tx data",
+      "growthepie": "linea",
+      "blobscan": "linea",
+      "dune": "linea",
+      "usableBytesPerBlob": 126976
+    },
+    {
+      "key": "starknet",
+      "name": "Starknet",
+      "stack": "ZK, state diffs",
+      "growthepie": "starknet",
+      "blobscan": "starknet",
+      "dune": null,
+      "usableBytesPerBlob": 126976,
+      "stateDiffs": true
+    },
+    {
+      "key": "zksync",
+      "name": "ZKsync Era",
+      "stack": "ZK, state diffs",
+      "growthepie": "zksync_era",
+      "blobscan": "zksync",
+      "dune": "zksync",
+      "usableBytesPerBlob": 126976,
+      "stateDiffs": true
+    }
   ]
 }

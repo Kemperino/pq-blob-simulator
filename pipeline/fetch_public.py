@@ -60,7 +60,7 @@ def fetch_growthepie(days=7):
     save("growthepie.json", {"window": f"{start} to {end}", "days": days, "chains": chains})
 
 
-def fetch_blobscan(hours=24):
+def fetch_blobscan(hours=168):
     """Every blob transaction of the last `hours`, grouped by the rollup label Blobscan gives it."""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
     groups, total_blobs, total_txs, page, oldest = {}, 0, 0, 1, None
@@ -76,8 +76,10 @@ def fetch_blobscan(hours=24):
             oldest = ts
             blobs = int(t["blobGasUsed"]) // 131072
             key = t.get("rollup") or t.get("category") or "unknown"
-            g = groups.setdefault(key, {"blobs": 0, "txs": 0, "to": {}, "from": {}})
+            g = groups.setdefault(key, {"blobs": 0, "txs": 0, "to": {}, "from": {}, "daily": {}})
             g["blobs"] += blobs
+            day = ts.date().isoformat()
+            g["daily"][day] = g["daily"].get(day, 0) + blobs
             g["txs"] += 1
             g["to"][t["to"]] = g["to"].get(t["to"], 0) + 1
             g["from"][t["from"]] = g["from"].get(t["from"], 0) + 1
@@ -112,12 +114,37 @@ def fetch_rpc(blocks=1024):
     })
 
 
+def fetch_l1_blobs(blocks=1800, chunk=10):
+    """Blobs per recipient in the last `blocks` Ethereum blocks, counted from the blob transactions themselves."""
+    head = int(get(RPC_URL, {"jsonrpc": "2.0", "id": 1, "method": "eth_blockNumber", "params": []})["result"], 16)
+    by_to, total, first_ts, last_ts = {}, 0, None, None
+    for start in range(head - blocks + 1, head + 1, chunk):
+        body = [{"jsonrpc": "2.0", "id": n, "method": "eth_getBlockByNumber", "params": [hex(n), True]}
+                for n in range(start, min(start + chunk, head + 1))]
+        res = get(RPC_URL, body)
+        for r in res:
+            b = r["result"]
+            ts = int(b["timestamp"], 16)
+            first_ts = ts if first_ts is None else min(first_ts, ts)
+            last_ts = ts if last_ts is None else max(last_ts, ts)
+            total += int(b.get("blobGasUsed", "0x0"), 16) // 131072
+            for t in b["transactions"]:
+                if t.get("blobVersionedHashes"):
+                    to = (t.get("to") or "").lower()
+                    e = by_to.setdefault(to, {"blobs": 0, "txs": 0})
+                    e["blobs"] += len(t["blobVersionedHashes"])
+                    e["txs"] += 1
+    save("l1_blobs.json", {"rpc": RPC_URL.split("?")[0], "fromBlock": head - blocks + 1, "toBlock": head,
+                           "blocks": blocks, "spanSeconds": last_ts - first_ts + 12, "totalBlobs": total, "byRecipient": by_to})
+
+
 def fetch_price():
     p = get("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd")
     save("price.json", {"ethUsd": p["ethereum"]["usd"], "source": "CoinGecko"})
 
 
-SOURCES = {"growthepie": fetch_growthepie, "blobscan": fetch_blobscan, "rpc": fetch_rpc, "price": fetch_price}
+SOURCES = {"growthepie": fetch_growthepie, "blobscan": fetch_blobscan, "rpc": fetch_rpc, "l1blobs": fetch_l1_blobs,
+           "price": fetch_price}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or SOURCES:

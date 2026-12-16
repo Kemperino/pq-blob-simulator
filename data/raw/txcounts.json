@@ -1,0 +1,66 @@
+{
+ "base": {
+  "fetchedAt": "2026-12-16T09:14:29.150Z",
+  "samples": 288,
+  "blocksPerDay": 432000,
+  "signedPerDay": 11151000,
+  "allPerDay": 12015000,
+  "signedPerDayStdErr": 469915.9054428286
+ },
+ "optimism": {
+  "fetchedAt": "2026-12-16T09:14:31.895Z",
+  "samples": 288,
+  "blocksPerDay": 43200,
+  "signedPerDay": 1855650.0000000002,
+  "allPerDay": 1899000,
+  "signedPerDayStdErr": 53749.890446367564
+ },
+ "ink": {
+  "fetchedAt": "2026-12-16T09:14:34.722Z",
+  "samples": 288,
+  "blocksPerDay": 86400,
+  "signedPerDay": 1331400,
+  "allPerDay": 1418099.9999999998,
+  "signedPerDayStdErr": 57762.564586380875
+ },
+ "unichain": {
+  "fetchedAt": "2026-12-16T09:14:46.780Z",
+  "samples": 288,
+  "blocksPerDay": 86400,
+  "signedPerDay": 1426199.9999999998,
+  "allPerDay": 1512900,
+  "signedPerDayStdErr": 110832.80750532405
+ },
+ "worldchain": {
+  "fetchedAt": "2026-12-16T09:14:48.249Z",
+  "samples": 288,
+  "blocksPerDay": 43200,
+  "signedPerDay": 363750,
+  "allPerDay": 406950,
+  "signedPerDayStdErr": 14728.778805016664
+ },
+ "xlayer": {
+  "fetchedAt": "2026-12-16T09:15:14.145Z",
+  "samples": 288,
+  "blocksPerDay": 86400,
+  "signedPerDay": 2085600,
+  "allPerDay": 2172000,
+  "signedPerDayStdErr": 42268.4699747574
+ },
+ "arbitrum": {
+  "fetchedAt": "2026-12-16T09:15:19.172Z",
+  "samples": 288,
+  "blocksPerDay": 302717.22019581497,
+  "signedPerDay": 1444213.4046842004,
+  "allPerDay": 1751135.0307160686,
+  "signedPerDayStdErr": 125377.85090402767
+ },
+ "robinhood": {
+  "fetchedAt": "2026-12-16T09:15:33.533Z",
+  "samples": 288,
+  "blocksPerDay": 824587.8696557356,
+  "signedPerDay": 4406391.4284728365,
+  "allPerDay": 5230979.298128572,
+  "signedPerDayStdErr": 348888.0768033576
+ }
+}

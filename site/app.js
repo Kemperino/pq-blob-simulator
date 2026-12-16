@@ -2,7 +2,8 @@ import { DEFAULTS, SCHEMES, CAPACITY, run, simulate, blobFeeWei, proofBytesPerDa
 
 const $ = (id) => document.getElementById(id);
 const SHARES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
-const COLORS = ["#3b5bdb", "#0ca678", "#f08c00", "#e8590c", "#ae3ec9", "#1098ad", "#d6336c", "#5c940d", "#7048e8", "#868e96", "#495057"];
+const COLORS = ["#627eea", "#2b2f77", "#38bdf8", "#e0457b", "#a78bfa", "#0ea5e9", "#4f46e5", "#94a3b8"];
+const ELASTICITY_COLORS = ["#e0457b", "#a78bfa", "#627eea", "#2b2f77"];
 
 const state = { ...DEFAULTS, share: 0.1, mode: "inline", overrides: {} };
 let snap, net, charts = {};
@@ -60,49 +61,77 @@ function render() {
   const r = scenario();
   const { cap, eq, demand, pRef } = r;
   const pqTxS = r.rows.reduce((a, x) => a + x.pqTxPerDay, 0) / 86400;
-  const userTxS = r.rows.reduce((a, x) => a + (x.blobsPerDay && !x.stateDiffs ? (x.txPerDay || 0) * x.userSignedShare : 0), 0) / 86400;
+  const userTxS = r.rows.reduce((a, x) => a + (x.blobsPerDay && !x.stateDiffs ? x.signedTxPerDay || 0 : 0), 0) / 86400;
   const ratio = eq.price / pRef;
   const pricedOut = demand > cap.target ? 1 - cap.target / demand : 0;
-  // Blob bytes of an average user transaction today, over the chains that post signatures to Ethereum blobs.
-  const active = r.rows.filter((x) => x.blobsPerDay && !x.stateDiffs && x.txPerDay);
-  const ecdsaBytes = active.reduce((a, x) => a + x.blobsPerDay * x.usableBytesPerBlob, 0) / active.reduce((a, x) => a + x.txPerDay, 0);
-  const pqBytes = state.mode === "inline" ? r.perTxInline : state.aggPerTxDeltaBytes;
+  // Compressed bytes of an average signed transaction today and of a PQ one, weighted by PQ transactions.
+  const measuredRows = r.rows.filter((x) => x.measured && x.blobsPerDay);
+  const wt = (x) => x.signedTxPerDay * Math.max(x.pqShare, 1e-6);
+  const w = measuredRows.reduce((a, x) => a + wt(x), 0) || 1;
+  const avg = (f) => measuredRows.reduce((a, x) => a + f(x) * wt(x), 0) / w;
+  // Today's blob bytes per signed transaction: 7 days of blobs over the RPC transaction count. The decoded batches
+  // are a few minutes each, too few to set an average.
+  const ecdsaBytes = avg((x) => x.blobBytesPerSignedTx ?? x.measured.bytesPerTx);
+  const perTxInline = avg((x) => x.inlineBytesPerPqTx);
+  const pqDelta = avg((x) => (x.mode === "inline" ? x.inlineBytesPerPqTx : x.measured.aggDeltaPerTx));
   $("kpis").innerHTML = [
     kpi("Blob demand", `${fmt(demand)} <small>blobs/block</small>`, `today ${fmt(net.baselineBlobsPerBlock)} · target ${cap.target} · max ${cap.max}`, demand > cap.target ? "warn" : "ok"),
-    kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} user tx/s on chains posting blobs`),
+    kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} signed tx/s on chains posting blobs`),
     kpi("Blob fee at equilibrium", mult(ratio), `${wei(pRef)} today → ${wei(eq.price)}`, ratio > 1.05 ? "warn" : ""),
     kpi("Demand priced out", `${fmt(pricedOut * 100, 0)}%`, pricedOut ? `${fmt(demand - cap.target)} blobs/block over target` : "fits under the target"),
-    kpi("Blob fee per PQ tx", money(usd(blobFeeWei(ecdsaBytes + pqBytes, eq.price, 130044))), `at equilibrium · an ECDSA tx pays ${money(usd(blobFeeWei(ecdsaBytes, pRef, 130044)))} today`),
+    kpi("Blob fee per PQ tx", money(usd(blobFeeWei(ecdsaBytes + pqDelta, eq.price, 130044))), `at equilibrium · an ECDSA tx pays ${money(usd(blobFeeWei(ecdsaBytes, pRef, 130044)))} today`),
   ].join("");
 
   $("share-out").textContent = `${fmt(state.share * 100, 1)}%`;
-  $("repeat-out").textContent = `${fmt(state.repeatShare * 100, 0)}%`;
   $("elasticity-out").textContent = fmt(state.elasticity, 2);
   $("interval-out").textContent = `${state.intervalSec} s`;
   document.querySelectorAll(".agg").forEach((el) => el.classList.toggle("off", state.mode !== "aggregated"));
 
   const s = shareAtTarget();
   const perChainProof = proofBytesPerDay(state) / 130044 / 7200;
-  const breakEven = proofBytesPerDay(state) / r.perTxInline / 86400;
+  const breakEven = proofBytesPerDay(state) / perTxInline / 86400;
   $("hint").innerHTML = (s == null
     ? `Even 100% inline PQ stays under the target of ${cap.target}. `
     : `Inline signatures reach the target of ${cap.target} blobs at <b>${fmt(s * 100, 1)}% PQ adoption</b>. `) +
-    `One inline PQ transaction adds ${int(r.perTxInline)} B, about ${fmt(r.perTxInline / ecdsaBytes, 0)}× a whole ECDSA transaction today. ` +
+    `On the decoded batches, one inline PQ transaction adds ${int(perTxInline)} B, ${fmt(perTxInline / ecdsaBytes, 0)}× a whole ${int(ecdsaBytes)} B ECDSA transaction today. ` +
     `A proof every ${state.intervalSec} s costs a chain ${fmt(perChainProof, 2)} blobs per block (less for chains that post batches less often), so aggregation beats inline above about ${fmt(breakEven, 1)} PQ tx/s per chain.`;
 
   renderTable(r);
   renderCharts(r);
+  renderMethod(r, ecdsaBytes);
+}
+
+// The live numbers in the methodology section, and its per-chain comparison.
+function renderMethod(r, ecdsaBytes) {
+  const { cap } = r;
+  const up = Math.exp(((cap.max - cap.target) * 131072) / cap.updateFraction) - 1;
+  const down = 1 - Math.exp((-cap.target * 131072) / cap.updateFraction);
+  $("m-step").textContent = `At ${cap.target} / ${cap.max}, a full block raises the fee ${fmt(up * 100, 1)}%, so it doubles in ${Math.ceil(Math.log(2) / Math.log(1 + up))} full blocks (under 2 minutes); an empty block lowers it ${fmt(down * 100, 1)}%.`;
+  const atFloor = net.blobBaseFeeWei <= r.floor * 1.05;
+  $("m-floor").textContent = `Over the last 1,024 blocks the median execution base fee was ${fmt(net.baseFeeWei / 1e9, 3)} gwei, a floor of ${wei(r.floor)}, and the median blob fee was ${wei(net.blobBaseFeeWei)}: ${atFloor ? "blob fees sit at the floor, set by execution demand, not blob demand" : "blob fees are above the floor"}.`;
+  $("m-cost").textContent = `Today an average ${int(ecdsaBytes)}-byte transaction pays ${money(usd(blobFeeWei(ecdsaBytes, r.pRef, 130044)))} in blob fees, at ETH $${int(net.ethUsd)}.`;
+  const rows = r.rows.filter((c) => c.measured);
+  const head = `<tr><th>Chain</th><th>Batch format</th><th>Compressor</th><th title="Compressed bytes an ECDSA signature takes in the batch">ECDSA sig</th><th>B/tx today</th><th title="Share of transactions whose sender already sent one in the same batch">Repeat senders</th><th title="1 + ERC-4337 user operations per transaction">Signatures/tx</th><th title="At the scenario's PQ share and key profile">B per PQ tx</th><th>Batch every</th><th title="One proof per interval, at most one per batch">Proof, blobs/block</th><th>Sampled</th></tr>`;
+  $("method-chains").innerHTML = head + rows.map((c) => {
+    const m = c.measured;
+    const proof = proofBytesPerDay(state, c.batchIntervalSec) / c.usableBytesPerBlob / 7200;
+    return `<tr><td>${c.name}</td><td>${c.batchFormat ?? c.stack}</td><td>${m.compressor}</td><td>${fmt(m.ecdsaSigBytesPerTx, 1)}</td>
+      <td>${int(c.blobBytesPerSignedTx ?? m.bytesPerTx)}</td><td>${fmt(m.repeatShare * 100, 0)}%</td><td>${fmt(1 + m.userOpsPerTx, 2)}</td>
+      <td>${int(c.inlineBytesPerPqTx)}</td><td>${c.batchIntervalSec ? int(c.batchIntervalSec) + " s" : "–"}</td><td>${fmt(proof, 2)}</td><td title="${m.batches} batches">${int(m.txs)} tx</td></tr>`;
+  }).join("");
 }
 
 function renderTable(r) {
-  const head = `<tr><th>Chain</th><th>Stack</th><th>Blobs/day</th><th>Blobs/block</th><th>Tx/day</th><th>Blob B/tx</th><th>PQ share</th><th>Mode</th><th>PQ tx/s</th><th>Added blobs/block</th><th>Sources</th></tr>`;
+  const head = `<tr><th>Chain</th><th>Stack</th><th>Blobs/day</th><th>Blobs/block</th><th>Signed tx/day</th><th title="Cross-check: growthepie transactions per day, 7 days">growthepie</th><th title="Blob bytes per signed transaction today">B/tx</th><th title="Share of a decoded batch's transactions whose sender already sent one in it">Repeat</th><th>PQ share</th><th>Mode</th><th>PQ tx/s</th><th title="Compressed bytes a PQ transaction adds, with its user operations">B per PQ tx</th><th>Added blobs/block</th></tr>`;
   const rows = r.rows.map((c) => {
     const o = state.overrides[c.key] || {};
-    const inactive = !c.blobsPerDay || c.stateDiffs || !c.txPerDay;
-    const why = !c.blobsPerDay ? "no Ethereum blobs" : c.stateDiffs ? "posts state diffs" : !c.txPerDay ? "no tx data yet" : "";
+    const inactive = !c.blobsPerDay || c.stateDiffs || !c.signedTxPerDay;
+    const why = !c.blobsPerDay ? "no Ethereum blobs" : c.stateDiffs ? "posts state diffs" : !c.signedTxPerDay ? "no tx data" : !c.measured ? "not decoded" : "";
+    const m = c.measured;
     return `<tr class="${inactive ? "inactive" : ""}">
-      <td>${c.name}${why ? ` <span class="src">(${why})</span>` : ""}</td><td>${c.stack}</td>
-      <td>${int(c.blobsPerDay)}</td><td>${fmt(c.baselineBlobsPerBlock, 2)}</td><td>${int(c.txPerDay)}</td><td>${int(c.baselineBytesPerTx)}</td>
+      <td title="${[c.sources.blobs, c.sources.signedTx, m ? `${m.batches} decoded batches, ${m.txs.toLocaleString()} transactions, ${m.compressor}` : ""].filter(Boolean).join(" · ")}">${c.name}${why ? `<div class="src">${why}</div>` : ""}</td><td>${c.stack}</td>
+      <td>${int(c.blobsPerDay)}</td><td>${fmt(c.baselineBlobsPerBlock, 2)}</td><td>${int(c.signedTxPerDay)}</td><td class="src">${int(c.txPerDay)}</td>
+      <td>${c.blobBytesPerSignedTx ? int(c.blobBytesPerSignedTx) : "–"}</td><td>${m ? fmt(m.repeatShare * 100, 0) + "%" : "–"}</td>
       <td><input type="range" min="0" max="100" step="1" value="${Math.round(c.pqShare * 100)}" data-key="${c.key}" data-f="pqShare" ${inactive ? "disabled" : ""}> ${fmt(c.pqShare * 100, 0)}%${o.pqShare != null ? " *" : ""}</td>
       <td><select data-key="${c.key}" data-f="mode" ${inactive ? "disabled" : ""}>
         <option value="" ${o.mode ? "" : "selected"}>scenario</option>
@@ -110,11 +139,10 @@ function renderTable(r) {
         <option value="aggregated" ${o.mode === "aggregated" ? "selected" : ""}>aggregated</option>
         <option value="cheapest" ${o.mode === "cheapest" ? "selected" : ""}>cheapest</option></select>
         ${inactive ? "" : `<span class="src">${c.mode}</span>`}</td>
-      <td>${fmt(c.pqTxPerDay / 86400, 1)}</td><td>${fmt(c.addedBlobsPerBlock, 2)}</td>
-      <td class="src">${c.sources.blobs}; ${c.sources.tx}</td></tr>`;
+      <td>${fmt(c.pqTxPerDay / 86400, 1)}</td><td>${inactive ? "–" : int(c.mode === "inline" ? c.inlineBytesPerPqTx : m?.aggDeltaPerTx ?? -45)}</td><td>${fmt(c.addedBlobsPerBlock, 2)}</td></tr>`;
   });
-  if (r.sharedBlobsPerBlock) rows.push(`<tr><td>Shared aggregator</td><td>EIP-8288</td><td colspan="7"></td><td>${fmt(r.sharedBlobsPerBlock, 2)}</td><td></td></tr>`);
-  rows.push(`<tr class="inactive"><td>Other submitters</td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="7"></td></tr>`);
+  if (r.sharedBlobsPerBlock) rows.push(`<tr><td>Shared aggregator</td><td>EIP-8288</td><td colspan="10"></td><td>${fmt(r.sharedBlobsPerBlock, 2)}</td></tr>`);
+  rows.push(`<tr class="inactive"><td>Other submitters</td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="9"></td></tr>`);
   $("chains").innerHTML = head + rows.join("");
 }
 
@@ -134,10 +162,10 @@ function renderCharts(r) {
   const cap = r.cap;
   const pts = (fn) => SHARES.map((s) => ({ x: s, y: fn(s / 100) }));
   const capLines = [
-    line(`Target (${cap.target})`, pts(() => cap.target), "#868e96", { borderDash: [6, 4], borderWidth: 1.5 }),
-    line(`Max (${cap.max})`, pts(() => cap.max), "#c2410c", { borderDash: [6, 4], borderWidth: 1.5 }),
+    line(`Target (${cap.target})`, pts(() => cap.target), "#94a3b8", { borderDash: [6, 4], borderWidth: 1.5 }),
+    line(`Max (${cap.max})`, pts(() => cap.max), "#e0457b", { borderDash: [6, 4], borderWidth: 1.5 }),
   ];
-  const xAxis = { type: "linear", min: 0, max: 100, title: { display: true, text: "PQ share of user transactions, %" } };
+  const xAxis = { type: "linear", min: 0, max: 100, title: { display: true, text: "PQ share of signed transactions, %" } };
   chart("c-adoption", {
     type: "line",
     data: { datasets: [
@@ -155,8 +183,8 @@ function renderCharts(r) {
   chart("c-chains", {
     type: "bar",
     data: { labels: shown.map((c) => c.name), datasets: [
-      { label: "Today", data: shown.map((c) => c.baselineBlobsPerBlock), backgroundColor: "#3b5bdb" },
-      { label: "Added by PQ", data: shown.map((c) => c.addedBlobsPerBlock), backgroundColor: "#a5b4fc" },
+      { label: "Today", data: shown.map((c) => c.baselineBlobsPerBlock), backgroundColor: "#2b2f77" },
+      { label: "Added by PQ", data: shown.map((c) => c.addedBlobsPerBlock), backgroundColor: "#8fa4f3" },
     ] },
     options: { animation: false, maintainAspectRatio: false, indexAxis: "y", scales: { x: { stacked: true, title: { display: true, text: "blobs per block" } }, y: { stacked: true } },
       plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } } },
@@ -184,7 +212,7 @@ function renderCharts(r) {
     data: { datasets: els.map((e, i) => line(`elasticity ${e}`, pts((s) => {
       const x = scenario({ elasticity: e }, s);
       return Math.min(1e12, Math.max(1, x.eq.price / x.pRef));
-    }), COLORS[i + 3], { borderWidth: e === state.elasticity ? 3 : 1.5 })) },
+    }), ELASTICITY_COLORS[i], { borderWidth: e === state.elasticity ? 3 : 1.5 })) },
     options: { animation: false, maintainAspectRatio: false, scales: { x: xAxis, y: { type: "logarithmic", min: 1, title: { display: true, text: "fee, × today (log)" } } },
       plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } } },
   });
@@ -195,7 +223,7 @@ function bind() {
   for (const [k, v] of Object.entries(CAPACITY)) $("capacity").add(new Option(v.label, k));
   $("scheme").value = state.scheme;
   $("capacity").value = state.capacity;
-  $("repeat").value = state.repeatShare * 100;
+  $("profile").value = state.profile;
   $("elasticity").value = state.elasticity;
   $("interval").value = state.intervalSec;
   $("proof").value = state.proofBytes / 1000;
@@ -205,7 +233,7 @@ function bind() {
   on("mode", (t) => (state.mode = t.value), "change");
   on("scheme", (t) => (state.scheme = t.value), "change");
   on("capacity", (t) => (state.capacity = t.value), "change");
-  on("repeat", (t) => (state.repeatShare = t.value / 100));
+  on("profile", (t) => (state.profile = t.value), "change");
   on("elasticity", (t) => (state.elasticity = +t.value));
   on("interval", (t) => (state.intervalSec = +t.value));
   on("proof", (t) => (state.proofBytes = t.value * 1000));
@@ -224,9 +252,9 @@ function renderSources() {
   const dune = snap.dune ? `<span class="badge live">Dune connected</span>` : `<span class="badge pending">Dune pending</span>`;
   $("data-status").innerHTML = `Data from ${new Date(snap.generatedAt).toUTCString().slice(5, 22)} UTC ${dune}<br>ETH $${int(net.ethUsd)} · blob fee ${wei(net.blobBaseFeeWei)} (median)`;
   $("sources").innerHTML = snap.sources.map((s) => `<li><b>${s.name}</b>: ${s.what}${s.window ? `, ${s.window}` : ""}${s.rows ? `, ${s.rows} rows` : ""}.</li>`).join("") +
-    `<li><b>leanSPHINCS</b>: sizes from ethereum/lean-sphincs and EIP-8141; compression measured on the repo's test signatures.</li>` +
-    `<li><b>Aggregation</b>: proof size and per-transaction bytes from the EIP-8288 OP Stack proof of concept (ethresear.ch).</li>` +
-    `<li>Every user transaction counts as user-signed until Dune separates system transactions.</li>`;
+    `<li><b>leanSPHINCS</b>: sizes from ethereum/lean-sphincs at 27c690a; repeat structure checked on real signatures from its reference signer.</li>` +
+    `<li><b>Aggregation</b>: proof size from the EIP-8288 OP Stack proof of concept (ethresear.ch); the claim layout from EIP PR #12787.</li>` +
+    `<li>Chains marked "not decoded" use growthepie transaction counts and the average measured byte costs.</li>`;
 }
 
 snap = await (await fetch("data/snapshot.json")).json();

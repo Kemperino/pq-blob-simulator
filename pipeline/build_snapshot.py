@@ -29,24 +29,63 @@ def dune_rows(name):
     return d
 
 
+def batch_measurement(key):
+    """Transaction-weighted summary of data/raw/blobs/<key>.json (pipeline/blobs/analyze.mjs), or None."""
+    d = load(os.path.join("blobs", f"{key}.json"))
+    if not d or not d["batches"]:
+        return None
+    bs = d["batches"]
+    txs = sum(b["txs"] for b in bs)
+    shares = sorted(float(s) for s in bs[0]["inline"])
+    inline = []
+    for s in shares:
+        k = next(k for k in bs[0]["inline"] if float(k) == s)
+        pq = sum(b["inline"][k]["pqTxs"] for b in bs)
+        inline.append([s,
+                       sum(b["inline"][k]["addedPerPqTx"] * b["inline"][k]["pqTxs"] for b in bs) / pq,
+                       sum(b["inline"][k]["addedPerPqTxAutomated"] * b["inline"][k]["pqTxs"] for b in bs) / pq])
+    return {
+        "batches": len(bs), "txs": txs, "fetchedAt": d["fetchedAt"],
+        "txsPerBlob": txs / sum(b["blobs"] for b in bs),
+        "bytesPerTx": sum(b["compressor"]["recompressedBytes"] for b in bs) / txs,
+        "ecdsaSigBytesPerTx": sum(b["ecdsaSigBytesPerTx"] * b["txs"] for b in bs) / txs,
+        "repeatShare": sum(b["repeatShare"] * b["txs"] for b in bs) / txs,
+        "topSenderShare": max(b["topSenderShare"] for b in bs),
+        "userOpsPerTx": sum(b["userOps"] for b in bs) / txs,
+        "authorizationsPerTx": sum(b["authorizations"] for b in bs) / txs,
+        "compressorFit": [b["compressor"]["oneShotBytes"] / b["postedBytes"] for b in bs],
+        "compressor": f"brotli q{bs[0]['compressor']['quality']}",
+        "inline": inline,
+        "aggDeltaPerTx": sum(b["aggregatedDeltaPerTx"] * b["txs"] for b in bs) / txs,
+    }
+
+
 def main():
     chains = json.load(open(os.path.join(ROOT, "pipeline", "chains.json")))["chains"]
     gp, bs, rpc, price = load("growthepie.json"), load("blobscan.json"), load("rpc.json"), load("price.json")
+    txcounts = load("txcounts.json")
     dune_tx = dune_rows("chain_daily_tx.json")
     dune_blobs = dune_rows("blob_submitters_daily.json")
-    dune_repeat = dune_rows("repeat_senders.json")
     dune_blocks = dune_rows("blocks_daily.json")
 
     sources = []
     if gp:
         sources.append({"name": "growthepie", "what": "L2 transactions and active addresses per day", "window": gp["window"], "fetchedAt": gp["fetchedAt"]})
     if bs:
-        sources.append({"name": "Blobscan", "what": "Blobs per rollup", "window": f"last {bs['spanHours']:.0f} h", "fetchedAt": bs["fetchedAt"]})
+        sources.append({"name": "Blobscan", "what": "Blobs per rollup", "window": f"last {bs['spanHours'] / 24:.1f} days", "fetchedAt": bs["fetchedAt"]})
     if rpc:
         sources.append({"name": "Ethereum RPC", "what": "Blob fee, base fee, blob schedule", "window": f"last {rpc['blocks']} blocks", "fetchedAt": rpc["fetchedAt"], "endpoint": rpc["rpc"]})
+    measured = [c["key"] for c in chains if load(os.path.join("blobs", f"{c['key']}.json"))]
+    if measured:
+        sources.append({"name": "Decoded batches", "what": f"real blob batches of {len(measured)} chains, rebuilt with leanSPHINCS proof frames and recompressed"})
+    l1 = load("l1_blobs.json")
+    if l1:
+        sources.append({"name": "Ethereum blocks", "what": "blobs per batch inbox, to check Blobscan's labels", "window": f"{l1['blocks']} blocks", "fetchedAt": l1["fetchedAt"]})
+    if txcounts:
+        sources.append({"name": "L2 RPCs", "what": f"signed transactions per day on {len(txcounts)} chains, from blocks sampled over 24 h"})
     if price:
         sources.append({"name": "CoinGecko", "what": "ETH price", "fetchedAt": price["fetchedAt"]})
-    for name, rows in [("Dune: transactions", dune_tx), ("Dune: blobs", dune_blobs), ("Dune: repeat senders", dune_repeat), ("Dune: blocks", dune_blocks)]:
+    for name, rows in [("Dune: transactions", dune_tx), ("Dune: blobs", dune_blobs), ("Dune: blocks", dune_blocks)]:
         if rows is not None:
             sources.append({"name": name, "what": "overrides public data", "rows": len(rows)})
 
@@ -59,18 +98,22 @@ def main():
     dune_txs = avg_by_chain(dune_tx, "user_signed_txs")
     dune_all_txs = avg_by_chain(dune_tx, "txs")
     dune_blob_counts = avg_by_chain(dune_blobs, "blobs", key="chain")
-    dune_repeats = {r["blockchain"]: float(r["repeat_share"]) for r in dune_repeat or []}
 
     out_chains = []
     for c in chains:
         row = {k: c[k] for k in ("key", "name", "stack", "usableBytesPerBlob")}
+        row["batchFormat"] = c.get("batchFormat")
         row["stateDiffs"] = bool(c.get("stateDiffs"))
         src = {}
         if c["key"] in dune_blob_counts:
             row["blobsPerDay"], src["blobs"] = dune_blob_counts[c["key"]], "Dune"
         elif bs and c["blobscan"] in bs["rollups"]:
             row["blobsPerDay"] = bs["rollups"][c["blobscan"]]["blobs"] * 24 / bs["spanHours"]
-            src["blobs"] = "Blobscan, 24 h"
+            src["blobs"] = f"Blobscan, {bs['spanHours'] / 24:.0f} d"
+            daily = bs["rollups"][c["blobscan"]].get("daily", {})
+            full_days = sorted(daily)[1:-1]  # the first and last day of the window are partial
+            if full_days:
+                row["blobsPerDayRange"] = [min(daily[d] for d in full_days), max(daily[d] for d in full_days)]
         else:
             row["blobsPerDay"], src["blobs"] = 0, "none"
         g = (gp or {}).get("chains", {}).get(c["growthepie"] or "", {})
@@ -84,8 +127,25 @@ def main():
             row["userSignedShare"] = 1.0
             src["userSigned"] = "assumed"
         row["activeAddressesPerDay"] = g.get("daa")
-        if c["dune"] in dune_repeats:
-            row["repeatShare"], src["repeat"] = dune_repeats[c["dune"]], "Dune"
+        # Transactions that carry a user signature, counted on the chain's own RPC (txcount.mjs). The decoded batches
+        # give the bytes per signature; their transactions per blob vary too much from batch to batch to count with.
+        m = batch_measurement(c["key"])
+        if m:
+            row["measured"] = m
+            row["blobDerivedTxPerDay"] = row["blobsPerDay"] * m["txsPerBlob"]
+        tc = (txcounts or {}).get(c["key"])
+        if tc:
+            row["signedTxPerDay"] = tc["signedPerDay"]
+            row["signedTxPerDayStdErr"] = tc["signedPerDayStdErr"]
+            src["signedTx"] = f"chain RPC, {tc['samples']} blocks over 24 h"
+            if row["blobsPerDay"]:
+                row["blobBytesPerSignedTx"] = row["blobsPerDay"] * c["usableBytesPerBlob"] / tc["signedPerDay"]
+        elif m:
+            row["signedTxPerDay"] = row["blobDerivedTxPerDay"]
+            src["signedTx"] = f"{src['blobs']} x decoded batches ({m['batches']})"
+        else:
+            row["signedTxPerDay"] = (row["txPerDay"] or 0) * row["userSignedShare"]
+            src["signedTx"] = f"{src['tx']} (no batch decoded)"
         if bs and c["blobscan"] in bs["rollups"]:
             g_bs = bs["rollups"][c["blobscan"]]
             row["batchInbox"] = max(g_bs["to"].items(), key=lambda kv: kv[1])[0]

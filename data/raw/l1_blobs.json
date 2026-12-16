@@ -1,0 +1,263 @@
+{
+ "fetchedAt": "2026-12-16T08:59:41+00:00",
+ "rpc": "https://ethereum-rpc.publicnode.com",
+ "fromBlock": 26640043,
+ "toBlock": 26641842,
+ "blocks": 1800,
+ "spanSeconds": 21636,
+ "totalBlobs": 9427,
+ "byRecipient": {
+  "0xff00000000000000000000000000000000000480": {
+   "blobs": 225,
+   "txs": 45
+  },
+  "0xc83f7d9f2d4a76e81145849381aba02602373723": {
+   "blobs": 91,
+   "txs": 91
+  },
+  "0x00b4148589a62ec7ca2c46722940e4dd79306c8d": {
+   "blobs": 600,
+   "txs": 600
+  },
+  "0xca11bde05977b3631167028862be2a173976ca11": {
+   "blobs": 298,
+   "txs": 298
+  },
+  "0xff00000000000000000000000000000000000010": {
+   "blobs": 1500,
+   "txs": 300
+  },
+  "0x002bde9b0c0857aee2cffdea6b8723eaf5989449": {
+   "blobs": 468,
+   "txs": 117
+  },
+  "0xff00000000000000000000000000000000008453": {
+   "blobs": 3010,
+   "txs": 590
+  },
+  "0xbd0d173eeb87d57a09521c24388a12789f33ba96": {
+   "blobs": 1062,
+   "txs": 354
+  },
+  "0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7": {
+   "blobs": 183,
+   "txs": 183
+  },
+  "0x00d27164eb870d53abaa10681fa3676e2b524361": {
+   "blobs": 41,
+   "txs": 41
+  },
+  "0x004793cde50c3cff1f4bbe5c6ec2821ae9121df8": {
+   "blobs": 206,
+   "txs": 206
+  },
+  "0x005969bf0ecbf6edb6c47e5e94693b1c3651be97": {
+   "blobs": 313,
+   "txs": 94
+  },
+  "0x1c479675ad559dc151f6ec7ed3fbf8cee79582b6": {
+   "blobs": 387,
+   "txs": 129
+  },
+  "0xff00000000000000000000000000000000042069": {
+   "blobs": 51,
+   "txs": 51
+  },
+  "0xff00000000000000000000000000000000043111": {
+   "blobs": 77,
+   "txs": 77
+  },
+  "0x6f21c543a4af5189ebdb0723827577e1ef57ef1f": {
+   "blobs": 56,
+   "txs": 56
+  },
+  "0xdc26b08f0335b68721f64001c38b05d0bc9b539d": {
+   "blobs": 12,
+   "txs": 12
+  },
+  "0x07f9e14feb43a6262141bfb598c09b678fd00163": {
+   "blobs": 48,
+   "txs": 24
+  },
+  "0x000d4411cdeb152378626b5c5e33fd5d6808939a": {
+   "blobs": 74,
+   "txs": 51
+  },
+  "0x0004cb44c80b6fbf8ceb1d80af688c9f7c0b2ab5": {
+   "blobs": 40,
+   "txs": 40
+  },
+  "0xfff0000000000000000000000000000000000288": {
+   "blobs": 8,
+   "txs": 8
+  },
+  "0x759894ced0e6af42c26668076ffa84d02e3cef60": {
+   "blobs": 36,
+   "txs": 36
+  },
+  "0x008dc74cecc9deda8595b2fe210ce5979f0bfa8e": {
+   "blobs": 41,
+   "txs": 41
+  },
+  "0xff00000000000000000000000000000000000130": {
+   "blobs": 289,
+   "txs": 51
+  },
+  "0xffeeddccbbaa0000000000000000000000000000": {
+   "blobs": 48,
+   "txs": 48
+  },
+  "0x24e59d9d3bd73ccc28dc54062af7ef7bff58bd67": {
+   "blobs": 13,
+   "txs": 13
+  },
+  "0x211e1c4c7f1bf5351ac850ed10fd68cffcf6c21b": {
+   "blobs": 10,
+   "txs": 10
+  },
+  "0x00aaa63a0af768749a569dfda5fead3438091ba1": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0x8c12f051c161c2cda736f3b3fa1c4bdd35b7922c": {
+   "blobs": 25,
+   "txs": 25
+  },
+  "0xff00000000000000000000000000000000000360": {
+   "blobs": 26,
+   "txs": 26
+  },
+  "0x1cf53fd9cd0b713be29f2b41ca17a943f138727f": {
+   "blobs": 21,
+   "txs": 21
+  },
+  "0x0065929a5da79a699cf4631480ad2739de13cad9": {
+   "blobs": 2,
+   "txs": 2
+  },
+  "0x009afe3a07dc5eb0e3d6dcffbcec2c3c90ea20e3": {
+   "blobs": 12,
+   "txs": 12
+  },
+  "0xff00000000000000000000000000000042069000": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0x00e4a20882e5cbc4f3ebd82b17b82b0fc9080387": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0x00b7cda0fa738014f2bf3b812ea08ec652452215": {
+   "blobs": 7,
+   "txs": 7
+  },
+  "0x00775ef4e086ced39cfd7d62543ea95fd78ad429": {
+   "blobs": 4,
+   "txs": 4
+  },
+  "0xff00000000000000000000000000000000001088": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0xc62bde55caab102714c6b9f7e29e05d9237efd83": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0x00c2bdb995acf5a2b3db3b9340861b4d564c3c72": {
+   "blobs": 3,
+   "txs": 3
+  },
+  "0xe0a28b8918a62edb825055221a1df12c7c81bac1": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0xa7980e38722dbe6238f221da65e1143d22161a71": {
+   "blobs": 9,
+   "txs": 8
+  },
+  "0xa13baf47339d63b743e7da8741db5456dac1e556": {
+   "blobs": 4,
+   "txs": 4
+  },
+  "0x01853f268b170d4a15d0c3ae905757b5ec8375f3": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0xe28cac160c2a79dfa1fbd2169ac5fa5d061cf186": {
+   "blobs": 14,
+   "txs": 7
+  },
+  "0x3a75346f81302aac0333fb5dcdd407e12a6cfa83": {
+   "blobs": 6,
+   "txs": 6
+  },
+  "0x00e8008e38598eb5b33e0b67f72be074122fafcd": {
+   "blobs": 2,
+   "txs": 2
+  },
+  "0x0027b099f5cb5968e008c8f602900a1b62c71f9f": {
+   "blobs": 1,
+   "txs": 1
+  },
+  "0xff00000000000000000000000000000000000254": {
+   "blobs": 2,
+   "txs": 2
+  },
+  "0x003e40d3125591bd722ab1bb880c78e4d74d0977": {
+   "blobs": 4,
+   "txs": 4
+  },
+  "0xf338cad020d506e8e3d9b4854986e0ece6c23640": {
+   "blobs": 11,
+   "txs": 9
+  },
+  "0xc662c410c0ecf747543f5ba90660f6abebd9c8c4": {
+   "blobs": 14,
+   "txs": 7
+  },
+  "0x5a2a0698355d06cd5c4e3872d2bc6b9f6a89d39b": {
+   "blobs": 2,
+   "txs": 2
+  },
+  "0xff00000000000000000000000000000020240603": {
+   "blobs": 3,
+   "txs": 3
+  },
+  "0xfb2e27e435c4b97561457c4b0b74bbea0682499d": {
+   "blobs": 9,
+   "txs": 9
+  },
+  "0xff00000000000000000000000000000000048900": {
+   "blobs": 2,
+   "txs": 2
+  },
+  "0x6f54ca6f6ede96662024ffd61bfd18f3f4e34dff": {
+   "blobs": 2,
+   "txs": 2
+  },
+  "0xd19d4b5d358258f05d7b411e21a1460d11b0876f": {
+   "blobs": 3,
+   "txs": 1
+  },
+  "0x2e5110cf18678ec99818bfaa849b8c881744b776": {
+   "blobs": 2,
+   "txs": 1
+  },
+  "0xad200c23381696a0f86ed526533e512e902ac6fc": {
+   "blobs": 1,
+   "txs": 1
+  },
+  "0x00a28a1d4836e1bab7cf38f997d17896fc673836": {
+   "blobs": 1,
+   "txs": 1
+  },
+  "0xa150ff19a31e1054f950098869834affe9bc6fdc": {
+   "blobs": 5,
+   "txs": 1
+  },
+  "0x00adab684e5a2732c1e2f1ca2cfb44f1b41b6e1d": {
+   "blobs": 1,
+   "txs": 1
+  }
+ }
+}
