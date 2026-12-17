@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULTS, CAPACITY, inlineAddedBytes, chainResults, equilibrium, simulate, floorPrice, replayBlocks, nextExcess } from "../site/model.js";
+import { DEFAULTS, CAPACITY, calldataCeiling, inlineAddedBytes, chainResults, equilibrium, simulate, floorPrice, replayBlocks, nextExcess } from "../site/model.js";
 
 const p = (over = {}) => ({ ...DEFAULTS, ...over });
 const measured = { inline: [[0.1, 6900, 6950], [1, 6800, 6850]], aggDeltaPerTx: -40 };
@@ -86,4 +86,31 @@ test("extra PQ blobs land with real batches, and blobs over the max wait for the
   const r = replayBlocks({ blobs, baseFee: () => 0, hourBlocks: [300, 300], added: [7, 0], cap, elasticity: 0, startFee: 1e8 });
   assert.ok(Math.abs(r.used[0] - 14) < 1e-9); // all 7 + 7 extra per block included: nothing lost
   assert.ok(Math.abs(r.full[0] - 0.5) < 1e-9); // every batch block is full
+});
+
+test("with no demand response the fee has no equilibrium; a calldata ceiling caps it and moves the rest", () => {
+  const args = { demand: 28, target: 14, pRef: 1e7, floor: 0 };
+  assert.equal(equilibrium({ ...args, elasticity: 0 }).price, Infinity);
+  // Elasticity 1: unbounded the fee would double to 2e7; capped at 1.5e7, 28 / 1.5 blobs still want in, 14 fit.
+  const capped = equilibrium({ ...args, elasticity: 1, ceiling: 1.5e7 });
+  assert.equal(capped.price, 1.5e7);
+  assert.ok(Math.abs(capped.toCalldata - (28 / 1.5 - 14)) < 1e-9);
+  assert.ok(Math.abs(capped.pricedOut - (28 - 28 / 1.5)) < 1e-9);
+  assert.equal(equilibrium({ ...args, elasticity: 1, ceiling: 3e7 }).price, 2e7); // under the ceiling: unchanged
+  assert.equal(equilibrium({ ...args, elasticity: 0, ceiling: 3e7 }).toCalldata, 14);
+});
+
+test("the replay sends extra data to calldata once blobs cost more, instead of queueing it", () => {
+  const cap = CAPACITY.bpo2, ceiling = 2e8;
+  const bf = (ceiling * 131072) / (40 * 130044); // a base fee that puts the 40 gas/byte ceiling at 2e8
+  assert.ok(Math.abs(calldataCeiling(40, bf) / ceiling - 1) < 1e-12);
+  // 14 real blobs per block and 14 more added: 7 per block over the max.
+  const args = { blobs: new Uint8Array(1200).fill(14), baseFee: () => bf, hourBlocks: [300, 300, 300, 300], added: [14, 14, 14, 14], cap, elasticity: 0, startFee: 1e8 };
+  const none = replayBlocks(args);
+  assert.ok(Math.abs(none.endQueue - 7 * 1200) < 1e-6);
+  const cd = replayBlocks({ ...args, calldataGas: 40 });
+  // The fee overshoots the ceiling by at most one full block's step, and nothing waits.
+  assert.ok(Math.max(...cd.fee) < ceiling * Math.exp((7 * 131072) / cap.updateFraction));
+  assert.ok(cd.endQueue < 21);
+  assert.ok(cd.calldata[3] > 0);
 });

@@ -1,11 +1,11 @@
-import { DEFAULTS, SCHEMES, CAPACITY, run, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
+import { DEFAULTS, SCHEMES, CAPACITY, CALLDATA, run, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 // The same script serves the simulator and the methodology page; the methodology page shows the default scenario.
 const METHOD_PAGE = document.body.dataset.page === "method";
 const SHARES = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
 const COLORS = ["#627eea", "#2b2f77", "#38bdf8", "#e0457b", "#a78bfa", "#0ea5e9", "#4f46e5", "#94a3b8"];
-const ELASTICITY_COLORS = ["#e0457b", "#a78bfa", "#627eea", "#2b2f77"];
+const ELASTICITY_COLORS = ["#0f172a", "#e0457b", "#a78bfa", "#627eea", "#2b2f77"];
 
 const state = { ...DEFAULTS, share: 0.1, mode: "inline", overrides: {}, windowDays: 10 };
 let snap, baseNet, net, winChains, blockData, charts = {};
@@ -91,7 +91,8 @@ function render() {
   const pqTxS = r.rows.reduce((a, x) => a + x.pqTxPerDay, 0) / 86400;
   const userTxS = r.rows.reduce((a, x) => a + (x.blobsPerDay && !x.stateDiffs ? x.signedTxPerDay || 0 : 0), 0) / 86400;
   const ratio = eq.price / pRef;
-  const pricedOut = demand > cap.target ? 1 - cap.target / demand : 0;
+  const pricedOut = demand > cap.target ? eq.pricedOut / demand : 0;
+  const toCalldata = eq.toCalldata ? eq.toCalldata / demand : 0;
   // Compressed bytes of an average signed transaction today and of a PQ one, weighted by PQ transactions.
   const measuredRows = r.rows.filter((x) => x.measured && x.blobsPerDay);
   const wt = (x) => x.signedTxPerDay * Math.max(x.pqShare, 1e-6);
@@ -107,8 +108,10 @@ function render() {
   $("kpis").innerHTML = [
     kpi("Blob demand", `${fmt(demand)} <small>blobs/block</small>`, `${state.windowDays}-day avg ${fmt(net.baselineBlobsPerBlock)} · target ${cap.target} · max ${cap.max}`, demand > cap.target ? "warn" : "ok"),
     kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} signed tx/s on chains posting blobs`),
-    kpi("Blob fee at equilibrium", mult(ratio), `${wei(pRef)} today → ${wei(eq.price)}`, ratio > 1.05 ? "warn" : ""),
-    kpi("Demand priced out", `${fmt(pricedOut * 100, 0)}%`, pricedOut ? `${fmt(demand - cap.target)} blobs/block over target` : "fits under the target"),
+    kpi("Blob fee at equilibrium", mult(ratio), eq.capped ? `${wei(pRef)} today → ${wei(eq.price)}, capped where calldata is cheaper` : isFinite(eq.price) ? `${wei(pRef)} today → ${wei(eq.price)}` : "no equilibrium: no demand leaves, so the fee keeps rising", ratio > 1.05 ? "warn" : ""),
+    toCalldata
+      ? kpi("Demand off blobs", `${fmt((pricedOut + toCalldata) * 100, 0)}%`, `${fmt(toCalldata * 100, 0)}% to calldata (${fmt((eq.toCalldata * 130044 * state.calldataGas) / 1e6, 0)}M gas/block of a 60M block) · ${fmt(pricedOut * 100, 0)}% priced out`)
+      : kpi("Demand priced out", `${fmt(pricedOut * 100, 0)}%`, !pricedOut ? "fits under the target" : state.elasticity > 0 ? `${fmt(demand - cap.target)} blobs/block over target` : `${fmt(demand - cap.target)} blobs/block over target never fit: the backlog grows`),
     kpi("Blob fee per PQ tx", money(usd(blobFeeWei(ecdsaBytes + pqDelta, eq.price, 130044))), `at equilibrium · an ECDSA tx pays ${money(usd(blobFeeWei(ecdsaBytes, pRef, 130044)))} today`),
   ].join("");
 
@@ -226,12 +229,12 @@ function renderCharts(r) {
 
   if (snap.history) renderHistory();
 
-  const els = [0.25, 0.5, 1, 2];
+  const els = [0, 0.25, 0.5, 1, 2];
   chart("c-fee", {
     type: "line",
     data: { datasets: els.map((e, i) => line(`elasticity ${e}`, pts((s) => {
       const x = scenario({ elasticity: e }, s);
-      return Math.min(1e12, Math.max(1, x.eq.price / x.pRef));
+      return isFinite(x.eq.price) ? Math.min(1e12, Math.max(1, x.eq.price / x.pRef)) : null;
     }), ELASTICITY_COLORS[i], { borderWidth: e === state.elasticity ? 3 : 1.5 })) },
     options: { animation: false, maintainAspectRatio: false, scales: { x: xAxis, y: { type: "logarithmic", min: 1, title: { display: true, text: "fee, × today (log)" } } },
       plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } } },
@@ -288,19 +291,28 @@ function renderFeeReplay(addedPerDay) {
     return d >= 0 && d < addedPerDay.length ? (addedPerDay[d] * (x.blobs / x.blocks)) / dayMean[d] : 0;
   });
   if (!blockData) return;
-  const r = replayBlocks({ ...blockData, hourBlocks: H.blocks, added, cap, elasticity: state.elasticity, startFee: H.firstFee ?? H.fee[0] });
+  const r = replayBlocks({ ...blockData, hourBlocks: H.blocks, added, cap, elasticity: state.elasticity, startFee: H.firstFee ?? H.fee[0], calldataGas: state.calldataGas });
   let fullReal = 0;
   for (let i = 0; i < H.blockCount; i++) if (blockData.blobs[i] >= cap.max) fullReal++;
   const q = (arr, p) => { const a = Float64Array.from(arr).sort(); return a[Math.floor(p * (a.length - 1))]; };
   const atFloor = (fees) => fees.filter((f, i) => f < 1.1 * (H.baseFee[i] / 16)).length / fees.length;
-  const g = (w) => (w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
+  const g = (w) => (!isFinite(w) || w > 1e30 ? "unbounded" : w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
+  // Calldata gas per block, as a share of the 30M gas target of a 60M gas block.
+  const cdHours = [...r.calldata].filter((x) => x > 0).length;
+  const cdMean = r.calldata.reduce((a, x, i) => a + x * H.blocks[i], 0) / H.blockCount;
+  const cdNote = state.calldataGas
+    ? cdHours
+      ? `Calldata used in ${fmt((100 * cdHours) / r.calldata.length, 1)}% of hours: ${fmt(cdMean / 1e6, 1)}M gas per block on average, ${fmt(Math.max(...r.calldata) / 1e6, 0)}M in the busiest hour. Blocks hold 60M gas and L1 activity already fills about half, the 30M target, so ${cdMean > 30e6 ? "<b>calldata cannot carry this</b>: it needs more than the free space." : "this calldata would raise the execution base fee, which is not modelled."} `
+      : "Blobs stayed cheaper than calldata in every block. "
+    : "";
+  const backlog = r.endQueue > 7200 ? `The queue of unposted blobs ends at ${int(r.endQueue)} blobs (${fmt(r.endQueue / 7200, 1)} days of full blocks at the max), so this demand does not fit. ` : r.maxQueue > 50 ? `At worst ${int(r.maxQueue)} blobs waited in the queue. ` : "";
   $("replay-note").innerHTML = `Median hourly blob fee <b>${g(q(H.fee, 0.5))}</b> actual → <b>${g(q(r.fee, 0.5))}</b> with PQ; ` +
     `99th percentile ${g(q(H.fee, 0.99))} → ${g(q(r.fee, 0.99))}. Hours within 10% of the floor: ${fmt(atFloor(H.fee) * 100, 0)}% → ${fmt(atFloor([...r.fee]) * 100, 0)}%. ` +
-    `Blocks at the 21-blob max: ${fmt((100 * fullReal) / H.blockCount, 1)}% → ${fmt((100 * r.full.reduce((x, f, i) => x + f * H.blocks[i], 0)) / H.blockCount, 1)}%. ` +
+    `Blocks at the ${cap.max}-blob max: ${fmt((100 * fullReal) / H.blockCount, 1)}% → ${fmt((100 * r.full.reduce((x, f, i) => x + f * H.blocks[i], 0)) / H.blockCount, 1)}%. ` + cdNote + backlog +
     `Replay of ${int(H.blockCount)} real blocks at elasticity ${fmt(state.elasticity, 2)}; extra blobs arrive with each block's real batches and overflow waits for the next block.`;
   const t0 = H.start * 1000;
   // Plot every 6th hour to keep the chart light.
-  const pts = (arr) => Array.from({ length: Math.ceil(arr.length / 6) }, (_, k) => ({ x: t0 + k * 6 * 3600000, y: arr[k * 6] / 1e9 }));
+  const pts = (arr) => Array.from({ length: Math.ceil(arr.length / 6) }, (_, k) => ({ x: t0 + k * 6 * 3600000, y: arr[k * 6] < 1e30 ? arr[k * 6] / 1e9 : null }));
   chart("c-replay", {
     type: "line",
     data: { datasets: [
@@ -319,6 +331,8 @@ function renderFeeReplay(addedPerDay) {
 function bind() {
   for (const [k, v] of Object.entries(SCHEMES)) $("scheme").add(new Option(`${v.label}: ${v.sigBytes.toLocaleString()} B`, k));
   for (const [k, v] of Object.entries(CAPACITY)) $("capacity").add(new Option(v.label, k));
+  for (const [k, v] of Object.entries(CALLDATA)) $("calldata").add(new Option(v, k));
+  $("calldata").value = state.calldataGas;
   $("window").value = state.windowDays;
   $("scheme").value = state.scheme;
   $("capacity").value = state.capacity;
@@ -333,6 +347,7 @@ function bind() {
   on("scheme", (t) => (state.scheme = t.value), "change");
   on("capacity", (t) => (state.capacity = t.value), "change");
   on("elasticity", (t) => (state.elasticity = +t.value));
+  on("calldata", (t) => (state.calldataGas = +t.value), "change");
   on("proof", (t) => (state.proofBytes = t.value * 1000));
   $("chains").addEventListener("change", (e) => {
     const { key, f } = e.target.dataset;

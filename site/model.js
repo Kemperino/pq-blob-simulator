@@ -37,7 +37,23 @@ export const DEFAULTS = {
   // EIP-8288 OP Stack proof of concept measured it.
   proofBytes: 322000,
   elasticity: 1,
+  // Calldata fallback: gas per calldata byte a batcher pays instead of blobs, or 0 for none.
+  calldataGas: 0,
 };
+
+// The EIP-7623 floor (live since Pectra) charges 40 gas per nonzero calldata byte; compressed batches are nearly all
+// nonzero bytes. EIP-7976 (Last Call) raises it to 64 gas for every byte.
+export const CALLDATA = {
+  0: "Off: data waits for blob space",
+  40: "On, 40 gas/byte (EIP-7623, live)",
+  64: "On, 64 gas/byte (EIP-7976, proposed)",
+};
+
+// The blob fee (wei per blob gas) above which a batch byte is cheaper as calldata. A blob carries 131,072 gas and
+// 130,044 usable bytes; calldata costs calldataGas x base fee per byte. Priority fees are left out.
+export function calldataCeiling(calldataGas, baseFeeWei) {
+  return calldataGas > 0 ? (calldataGas * baseFeeWei * 130044) / GAS_PER_BLOB : Infinity;
+}
 
 // Linear interpolation in a measured curve [[share, standard, automated], ...].
 function interp(curve, share, col) {
@@ -113,11 +129,15 @@ export function floorPrice(baseFeeWei) {
 // Demand responds to price with constant elasticity: D(p) = D * (p / pRef)^-elasticity for p >= pRef, where D is
 // the demand (blobs per block) at today's price pRef. The fee controller moves the price until demand equals the
 // target, so the equilibrium is where D(p) = target, and never below the EIP-7918 floor. Under the target the
-// controller keeps lowering the fee, so it ends at the floor.
-export function equilibrium({ demand, target, pRef, floor, elasticity }) {
-  if (demand <= target) return { price: Math.max(floor, MIN_BLOB_BASE_FEE), pricedOut: 0 };
-  if (elasticity <= 0) return { price: Infinity, pricedOut: demand - target };
-  return { price: Math.max(floor, pRef * (demand / target) ** (1 / elasticity)), pricedOut: demand - target };
+// controller keeps lowering the fee, so it ends at the floor. With elasticity 0 no demand leaves, so the fee has no
+// equilibrium. With a calldata ceiling the fee stops there and the blobs that do not fit at that fee move to calldata.
+export function equilibrium({ demand, target, pRef, floor, elasticity, ceiling = Infinity }) {
+  if (demand <= target) return { price: Math.max(floor, MIN_BLOB_BASE_FEE), pricedOut: 0, toCalldata: 0 };
+  const price = elasticity > 0 ? Math.max(floor, pRef * (demand / target) ** (1 / elasticity)) : Infinity;
+  if (price <= ceiling) return { price, pricedOut: demand - target, toCalldata: 0 };
+  // At the ceiling, demand is D(ceiling); what remains above the target goes to calldata.
+  const atCeiling = ceiling > pRef ? demand * (ceiling / pRef) ** -elasticity : demand;
+  return { price: Math.max(floor, ceiling), pricedOut: demand - atCeiling, toCalldata: atCeiling - target, capped: true };
 }
 
 // One EIP-4844 excess update with the EIP-7918 reserve price, from a block's excess, blobs used, and base fee, in
@@ -153,23 +173,37 @@ export function simulate({ demand, target, max, updateFraction, pRef, baseFeeWei
 // hour's extra blobs in proportion to its own real blobs. Blobs that do not fit under the max wait for the next
 // block (a queue), as batchers retry. Demand above the real blobs falls with elasticity against what the block
 // would have paid without PQ: (fee / fee without PQ)^-elasticity; that part is dropped, not queued.
-// Returns per hour: mean fee with and without PQ, mean blobs included, and the share of blocks at the max.
-export function replayBlocks({ blobs, baseFee, hourBlocks, added, cap, elasticity, startFee }) {
-  let excess = cap.updateFraction * Math.log(Math.max(startFee, MIN_BLOB_BASE_FEE)), base = excess, queue = 0;
+// With calldataGas > 0, a block whose blob fee is above the calldata ceiling sends its extra blobs and the queue to
+// calldata instead; the real blobs stay in blobs. The extra calldata's effect on the execution base fee is left out.
+// Returns per hour: mean fee with and without PQ, mean blobs included, the share of blocks at the max, and the mean
+// calldata gas per block; and the largest and final queue, in blobs.
+export function replayBlocks({ blobs, baseFee, hourBlocks, added, cap, elasticity, startFee, calldataGas = 0 }) {
+  let excess = cap.updateFraction * Math.log(Math.max(startFee, MIN_BLOB_BASE_FEE)), base = excess, queue = 0, maxQueue = 0;
   const H = hourBlocks.length;
-  const fee = new Float64Array(H), feeBase = new Float64Array(H), used = new Float64Array(H), full = new Float64Array(H);
+  const fee = new Float64Array(H), feeBase = new Float64Array(H), used = new Float64Array(H), full = new Float64Array(H), calldata = new Float64Array(H);
   for (let h = 0, i = 0; h < H; h++) {
     const n = hourBlocks[h];
     let real = 0;
     for (let k = 0; k < n; k++) real += blobs[i + k];
     const scale = real > 0 ? ((added[h] || 0) * n) / real : 0;
-    let feeSum = 0, baseSum = 0, usedSum = 0, fullCount = 0;
+    let feeSum = 0, baseSum = 0, usedSum = 0, fullCount = 0, cdSum = 0;
     for (let k = 0; k < n; k++, i++) {
       const p = feeAt(excess, cap.updateFraction), p0 = feeAt(base, cap.updateFraction), bf = baseFee(i);
       const extra = blobs[i] * scale + queue;
-      const want = blobs[i] + (p <= p0 ? extra : extra * (p / p0) ** -elasticity);
-      const u = Math.min(cap.max, want);
-      queue = want - u;
+      let want, u;
+      const ceiling = calldataCeiling(calldataGas, bf);
+      if (p > ceiling) {
+        // Calldata is cheaper than this block's blob fee: the extra data goes there at the calldata price, less what
+        // that price drives away.
+        u = blobs[i];
+        cdSum += (ceiling <= p0 ? extra : extra * (ceiling / p0) ** -elasticity) * 130044 * calldataGas;
+        queue = 0;
+      } else {
+        want = blobs[i] + (p <= p0 ? extra : extra * (p / p0) ** -elasticity);
+        u = Math.min(cap.max, want);
+        queue = want - u;
+      }
+      if (queue > maxQueue) maxQueue = queue;
       feeSum += p; baseSum += p0; usedSum += u;
       if (u >= cap.max) fullCount++;
       excess = nextExcess(excess, u, bf, cap);
@@ -179,8 +213,9 @@ export function replayBlocks({ blobs, baseFee, hourBlocks, added, cap, elasticit
     feeBase[h] = baseSum / n;
     used[h] = usedSum / n;
     full[h] = fullCount / n;
+    calldata[h] = cdSum / n;
   }
-  return { fee, feeBase, used, full };
+  return { fee, feeBase, used, full, calldata, maxQueue, endQueue: queue };
 }
 
 // The page's block file (pipeline/build_snapshot.py): per block one byte of blobs, then per block a uint16 of the
@@ -206,6 +241,6 @@ export function run(chains, p, net) {
   const demand = net.baselineBlobsPerBlock + added;
   const floor = floorPrice(net.baseFeeWei);
   const pRef = Math.max(net.blobBaseFeeWei, floor);
-  const eq = equilibrium({ demand, target: cap.target, pRef, floor, elasticity: p.elasticity });
+  const eq = equilibrium({ demand, target: cap.target, pRef, floor, elasticity: p.elasticity, ceiling: calldataCeiling(p.calldataGas, net.baseFeeWei) });
   return { cap, rows, added, demand, floor, pRef, eq };
 }

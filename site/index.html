@@ -53,11 +53,12 @@
           <option value="183">Last 6 months</option>
         </select></label>
       <label>Demand elasticity <output id="elasticity-out"></output>
-        <input type="range" id="elasticity" min="0.1" max="3" step="0.05"></label>
+        <input type="range" id="elasticity" min="0" max="3" step="0.05"></label>
+      <label>Calldata fallback when blobs cost more <select id="calldata"></select></label>
       <label class="agg">Proof size per batch, KB (compressed) <input type="number" id="proof" min="50" max="1100" step="1"></label>
     </div>
     <p class="hint" id="hint"></p>
-    <p class="note">Hegotá (mainnet planned for Q1 2027) ships frame transactions with native leanSPHINCS signatures, unaggregated: that is the inline mode. Aggregation (EIP-8288) is a draft with no fork assigned and no L2 plan. <b>Equilibrium</b>: the blob fee at which demand falls back to the target. <b>Elasticity</b>: how strongly rollups cut posting as the fee rises (1: a doubled fee halves the excess demand). <a href="methodology.html">Methodology</a></p>
+    <p class="note">Hegotá (mainnet planned for Q1 2027) ships frame transactions with native leanSPHINCS signatures, unaggregated: that is the inline mode. Aggregation (EIP-8288) is a draft with no fork assigned and no L2 plan. <b>Equilibrium</b>: the blob fee at which demand falls back to the target. <b>Elasticity</b>: how strongly rollups cut posting as the fee rises (1: a doubled fee halves the excess demand; 0: no rollup cuts posting, so without a fallback the queue grows and the fee has no ceiling). <b>Calldata fallback</b>: batchers post as calldata in blocks where that is cheaper than blobs; its push on the execution base fee is not modelled. <a href="methodology.html">Methodology</a></p>
   </section>
 
   <figure class="panel history"><figcaption>Six months of blob demand, with and without PQ</figcaption><canvas id="c-history"></canvas>
@@ -73,7 +74,7 @@
     <figure class="panel"><figcaption>Blob demand by chain in this scenario</figcaption><canvas id="c-chains"></canvas>
       <p class="note">Solid: blobs today. Light: blobs PQ signatures or proofs add.</p></figure>
     <figure class="panel"><figcaption>Equilibrium blob fee vs PQ share, by elasticity</figcaption><canvas id="c-fee"></canvas>
-      <p class="note">Multiple of today's fee, log scale. Low elasticity means rollups keep posting as the fee rises.</p></figure>
+      <p class="note">Multiple of today's fee, log scale. Low elasticity means rollups keep posting as the fee rises. Elasticity 0 has no equilibrium and shows only with the calldata fallback, which caps the fee where calldata is cheaper.</p></figure>
   </section>
 
   <section class="panel">
