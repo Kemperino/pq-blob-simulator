@@ -289,12 +289,15 @@ function renderFeeReplay(addedPerDay) {
   });
   if (!blockData) return;
   const r = replayBlocks({ ...blockData, hourBlocks: H.blocks, added, cap, elasticity: state.elasticity, startFee: H.firstFee ?? H.fee[0] });
+  let fullReal = 0;
+  for (let i = 0; i < H.blockCount; i++) if (blockData.blobs[i] >= cap.max) fullReal++;
   const q = (arr, p) => { const a = Float64Array.from(arr).sort(); return a[Math.floor(p * (a.length - 1))]; };
   const atFloor = (fees) => fees.filter((f, i) => f < 1.1 * (H.baseFee[i] / 16)).length / fees.length;
   const g = (w) => (w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
   $("replay-note").innerHTML = `Median hourly blob fee <b>${g(q(H.fee, 0.5))}</b> actual → <b>${g(q(r.fee, 0.5))}</b> with PQ; ` +
     `99th percentile ${g(q(H.fee, 0.99))} → ${g(q(r.fee, 0.99))}. Hours within 10% of the floor: ${fmt(atFloor(H.fee) * 100, 0)}% → ${fmt(atFloor([...r.fee]) * 100, 0)}%. ` +
-    `Replay of ${int(H.blockCount)} real blocks at elasticity ${fmt(state.elasticity, 2)}.`;
+    `Blocks at the 21-blob max: ${fmt((100 * fullReal) / H.blockCount, 1)}% → ${fmt((100 * r.full.reduce((x, f, i) => x + f * H.blocks[i], 0)) / H.blockCount, 1)}%. ` +
+    `Replay of ${int(H.blockCount)} real blocks at elasticity ${fmt(state.elasticity, 2)}; extra blobs arrive with each block's real batches and overflow waits for the next block.`;
   const t0 = H.start * 1000;
   // Plot every 6th hour to keep the chart light.
   const pts = (arr) => Array.from({ length: Math.ceil(arr.length / 6) }, (_, k) => ({ x: t0 + k * 6 * 3600000, y: arr[k * 6] / 1e9 }));

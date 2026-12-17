@@ -77,3 +77,13 @@ test("the block replay holds a fee steady at target demand and compounds it abov
   const up = replayBlocks({ ...args, added: [7, 0, 0, 0], elasticity: 0 });
   assert.ok(Math.abs(Math.log(up.fee[1] / 1e8) - (300 * 7 * 131072) / cap.updateFraction) < 1e-6);
 });
+
+test("extra PQ blobs land with real batches, and blobs over the max wait for the next block", () => {
+  const cap = CAPACITY.bpo2;
+  // Real batches in every other block: 14 blobs, then 0. 7 more blobs per block on average arrive with the batches
+  // (28 demanded), so 7 cannot fit under the max of 21 and go into the following, empty block.
+  const blobs = Uint8Array.from({ length: 600 }, (_, i) => (i % 2 ? 0 : 14));
+  const r = replayBlocks({ blobs, baseFee: () => 0, hourBlocks: [300, 300], added: [7, 0], cap, elasticity: 0, startFee: 1e8 });
+  assert.ok(Math.abs(r.used[0] - 14) < 1e-9); // all 7 + 7 extra per block included: nothing lost
+  assert.ok(Math.abs(r.full[0] - 0.5) < 1e-9); // every batch block is full
+});

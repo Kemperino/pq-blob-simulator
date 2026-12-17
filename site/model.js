@@ -146,30 +146,41 @@ export function simulate({ demand, target, max, updateFraction, pRef, baseFeeWei
   return { price, used };
 }
 
-// Replays the real block sequence through the fee controller twice: as it was (real blobs) and with the scenario
-// (real blobs plus added[h] blobs per block in hour h). blobs[i] and baseFee(i) are block i's real blobs and
-// execution base fee; blocks are grouped into hours of hourBlocks[h] blocks. A block's demand above its real blobs
-// falls with elasticity against what that block would have paid without PQ: (fee / fee without PQ)^-elasticity.
-// Returns each hour's mean fee with and without PQ, and mean blobs included per block with PQ.
+// Replays the real block sequence through the fee controller twice: as it was (real blobs) and with the scenario.
+// blobs[i] and baseFee(i) are block i's real blobs and execution base fee; blocks are grouped into hours of
+// hourBlocks[h] blocks, and added[h] is the PQ blobs per block the scenario adds in hour h on average.
+// PQ makes real batches bigger, so the extra blobs land where real blobs landed: each block gets a share of the
+// hour's extra blobs in proportion to its own real blobs. Blobs that do not fit under the max wait for the next
+// block (a queue), as batchers retry. Demand above the real blobs falls with elasticity against what the block
+// would have paid without PQ: (fee / fee without PQ)^-elasticity; that part is dropped, not queued.
+// Returns per hour: mean fee with and without PQ, mean blobs included, and the share of blocks at the max.
 export function replayBlocks({ blobs, baseFee, hourBlocks, added, cap, elasticity, startFee }) {
-  let excess = cap.updateFraction * Math.log(Math.max(startFee, MIN_BLOB_BASE_FEE)), base = excess;
-  const H = hourBlocks.length, fee = new Float64Array(H), feeBase = new Float64Array(H), used = new Float64Array(H);
+  let excess = cap.updateFraction * Math.log(Math.max(startFee, MIN_BLOB_BASE_FEE)), base = excess, queue = 0;
+  const H = hourBlocks.length;
+  const fee = new Float64Array(H), feeBase = new Float64Array(H), used = new Float64Array(H), full = new Float64Array(H);
   for (let h = 0, i = 0; h < H; h++) {
-    const add = added[h] || 0;
-    let feeSum = 0, baseSum = 0, usedSum = 0;
-    for (let k = 0; k < hourBlocks[h]; k++, i++) {
+    const n = hourBlocks[h];
+    let real = 0;
+    for (let k = 0; k < n; k++) real += blobs[i + k];
+    const scale = real > 0 ? ((added[h] || 0) * n) / real : 0;
+    let feeSum = 0, baseSum = 0, usedSum = 0, fullCount = 0;
+    for (let k = 0; k < n; k++, i++) {
       const p = feeAt(excess, cap.updateFraction), p0 = feeAt(base, cap.updateFraction), bf = baseFee(i);
-      const demand = blobs[i] + add;
-      const u = Math.min(cap.max, p <= p0 ? demand : demand * (p / p0) ** -elasticity);
+      const extra = blobs[i] * scale + queue;
+      const want = blobs[i] + (p <= p0 ? extra : extra * (p / p0) ** -elasticity);
+      const u = Math.min(cap.max, want);
+      queue = want - u;
       feeSum += p; baseSum += p0; usedSum += u;
+      if (u >= cap.max) fullCount++;
       excess = nextExcess(excess, u, bf, cap);
       base = nextExcess(base, blobs[i], bf, cap);
     }
-    fee[h] = feeSum / hourBlocks[h];
-    feeBase[h] = baseSum / hourBlocks[h];
-    used[h] = usedSum / hourBlocks[h];
+    fee[h] = feeSum / n;
+    feeBase[h] = baseSum / n;
+    used[h] = usedSum / n;
+    full[h] = fullCount / n;
   }
-  return { fee, feeBase, used };
+  return { fee, feeBase, used, full };
 }
 
 // The page's block file (pipeline/build_snapshot.py): per block one byte of blobs, then per block a uint16 of the
