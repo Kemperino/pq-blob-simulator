@@ -39,7 +39,12 @@ export const DEFAULTS = {
   elasticity: 1,
   // Calldata fallback: gas per calldata byte a batcher pays instead of blobs, or 0 for none. The default is Glamsterdam.
   calldataGas: 64,
+  // The execution base fee as a multiple of the real one in each replayed block (after Glamsterdam, unknown).
+  baseFeeScale: 1,
 };
+// The real gas limit over the replayed window (data/raw/gaslimit.json: 60M in every sampled block).
+export const REAL_GAS_LIMIT = 60e6;
+export const BASE_FEE_SCALES = { 0.1: "×0.1", 0.3: "×0.3", 1: "×1, as it was", 3: "×3" };
 
 // The EIP-7623 floor (live since Pectra) charges 40 gas per nonzero calldata byte; compressed batches are nearly all
 // nonzero bytes. Glamsterdam (mainnet 26 Jan 2027) ships EIP-7976, 64 gas for every byte, and its mainnet
@@ -47,12 +52,9 @@ export const DEFAULTS = {
 // gasLimit: the block gas limit that comes with each price.
 export const CALLDATA = {
   0: { label: "Off: data waits for blobs" },
-  40: { label: "40 gas/byte, 60M blocks (today)", gasLimit: 60e6 },
-  64: { label: "64 gas/byte, 200M blocks (Glamsterdam)", gasLimit: 200e6 },
+  40: { label: "Today: 40 gas/byte, 60M", gasLimit: 60e6 },
+  64: { label: "Glamsterdam: 64 gas/byte, 200M", gasLimit: 200e6 },
 };
-// Mean gas used per mainnet block, 1,024 blocks to 18 Dec 2026 (51% of 60M). The fit check assumes L1 use stays there.
-export const L1_GAS_USED = 30.7e6;
-
 // The blob fee (wei per blob gas) above which a batch byte is cheaper as calldata. A blob carries 131,072 gas and
 // 130,044 usable bytes; calldata costs calldataGas x base fee per byte. Priority fees are left out.
 export function calldataCeiling(calldataGas, baseFeeWei) {
@@ -134,14 +136,37 @@ export function floorPrice(baseFeeWei) {
 // the demand (blobs per block) at today's price pRef. The fee controller moves the price until demand equals the
 // target, so the equilibrium is where D(p) = target, and never below the EIP-7918 floor. Under the target the
 // controller keeps lowering the fee, so it ends at the floor. With elasticity 0 no demand leaves, so the fee has no
-// equilibrium. With a calldata ceiling the fee stops there and the blobs that do not fit at that fee move to calldata.
-export function equilibrium({ demand, target, pRef, floor, elasticity, ceiling = Infinity }) {
-  if (demand <= target) return { price: Math.max(floor, MIN_BLOB_BASE_FEE), pricedOut: 0, toCalldata: 0 };
-  const price = elasticity > 0 ? Math.max(floor, pRef * (demand / target) ** (1 / elasticity)) : Infinity;
-  if (price <= ceiling) return { price, pricedOut: demand - target, toCalldata: 0 };
-  // At the ceiling, demand is D(ceiling); what remains above the target goes to calldata.
-  const atCeiling = ceiling > pRef ? demand * (ceiling / pRef) ** -elasticity : demand;
-  return { price: Math.max(floor, ceiling), pricedOut: demand - atCeiling, toCalldata: atCeiling - target, capped: true };
+// equilibrium.
+// Calldata fallback (calldata: { ceiling, gasPerBlob, targetGas, limitGas, share }): batchers of the chains that
+// switch (share of demand) post as calldata once blobs cost more than `ceiling`, the calldata price at today's base
+// fee. Their calldata gas G raises the execution base fee: L1 users fill the target today and cut their gas in
+// proportion to the base fee, so in steady state users' gas T / m plus G equals the target T, and the base fee is
+// m = T / (T - G) times today's. That raises the calldata price, and so the blob fee, by m. Blobs keep the
+// non-switching demand; if it alone exceeds the target, its own equilibrium sets the blob fee.
+export function equilibrium({ demand, target, pRef, floor, elasticity, calldata }) {
+  const D = (p) => (p > pRef ? demand * (p / pRef) ** -elasticity : demand);
+  const at = (D0) => (elasticity > 0 ? Math.max(floor, pRef * (D0 / target) ** (1 / elasticity)) : Infinity);
+  if (demand <= target) return { price: Math.max(floor, MIN_BLOB_BASE_FEE), pricedOut: 0, toCalldata: 0, baseFeeMult: 1 };
+  const free = at(demand);
+  if (!calldata || !calldata.share || free <= calldata.ceiling) return { price: free, pricedOut: demand - target, toCalldata: 0, baseFeeMult: 1 };
+  const { ceiling, gasPerBlob, targetGas: T, share } = calldata;
+  // Blob fee and calldata blobs at base fee multiple m.
+  const state = (m) => {
+    // The fee the non-switching demand alone would set; it fits under the target when small enough.
+    const c = ceiling * m, nonSwitch = (1 - share) * demand <= target ? 0 : at((1 - share) * demand);
+    if (nonSwitch > c) return { price: nonSwitch, cd: share * D(c) };
+    return { price: Math.max(floor, c), cd: Math.max(0, D(c) - target) };
+  };
+  let m = 1;
+  for (let k = 0; k < 500; k++) {
+    const G = state(m).cd * gasPerBlob;
+    if (G >= T) return { price: Infinity, pricedOut: 0, toCalldata: Infinity, baseFeeMult: Infinity, capped: true, overflow: true };
+    const next = T / (T - G);
+    if (Math.abs(next - m) < 1e-9 * m) { m = next; break; }
+    m = next;
+  }
+  const st = state(m);
+  return { price: st.price, toCalldata: st.cd, pricedOut: Math.max(0, demand - st.cd - target), baseFeeMult: m, capped: true };
 }
 
 // One EIP-4844 excess update with the EIP-7918 reserve price, from a block's excess, blobs used, and base fee, in
@@ -171,65 +196,84 @@ export function simulate({ demand, target, max, updateFraction, pRef, baseFeeWei
 }
 
 // Replays the real block sequence through the fee controller twice: as it was (real blobs) and with the scenario.
-// blobs[i] and baseFee(i) are block i's real blobs and execution base fee; blocks are grouped into hours of
-// hourBlocks[h] blocks, and added[h] is the PQ blobs per block the scenario adds in hour h on average.
+// blobs[i], baseFee(i) and gasUsed(i) are block i's real blobs, execution base fee and gas used; blocks are grouped
+// into hours of hourBlocks[h] blocks, and added[h] is the PQ blobs per block the scenario adds in hour h on average.
 // PQ makes real batches bigger, so the extra blobs land where real blobs landed: each block gets a share of the
 // hour's extra blobs in proportion to its own real blobs. Blobs that do not fit under the max wait for the next
 // block (a queue), as batchers retry. Demand above the real blobs falls with elasticity against what the block
 // would have paid without PQ: (fee / fee without PQ)^-elasticity; that part is dropped, not queued.
-// With calldataGas > 0, a block whose blob fee is above the calldata ceiling sends its extra blobs and the queue to
-// calldata instead; the real blobs stay in blobs. The extra calldata's effect on the execution base fee is left out.
-// Returns per hour: mean fee with and without PQ, mean blobs included, the share of blocks at the max, and the mean
-// calldata gas per block; and the largest and final queue, in blobs.
-export function replayBlocks({ blobs, baseFee, hourBlocks, added, cap, elasticity, startFee, calldataGas = 0 }) {
-  let excess = cap.updateFraction * Math.log(Math.max(startFee, MIN_BLOB_BASE_FEE)), base = excess, queue = 0, maxQueue = 0;
+//
+// The execution side (l1): every base fee is the real one times baseFeeScale. L1 users' gas is the real gas used,
+// scaled from the real gas limit to gasLimit. With calldataGas > 0, the batchers of the switching chains (share of
+// the extra data, baseShare of the real blobs) post as calldata in a block whose blob fee is above the calldata
+// price, as Nitro's batch poster and op-batcher's auto mode do, up to the gas the block has left; the rest stays on
+// the blob path. Their real data moves first, since it was posted at any price. Calldata gas then
+// moves the execution base fee by the EIP-1559 rule, and L1 users cut their gas in proportion to the base fee
+// (elasticity 1). A higher base fee also raises the EIP-7918 blob fee floor.
+// Returns per hour: mean blob fee with and without PQ, mean blobs included, the share of blocks at the max, mean
+// calldata gas per block and mean base fee multiple; and the largest and final queue, in blobs.
+export function replayBlocks({ blobs, baseFee, gasUsed = () => REAL_GAS_LIMIT / 2, hourBlocks, added, cap, elasticity, startFee, l1 = {} }) {
+  const { calldataGas = 0, gasLimit = REAL_GAS_LIMIT, baseFeeScale = 1, share = 1, baseShare = 0 } = l1;
+  const T = gasLimit / 2, scaleGas = gasLimit / REAL_GAS_LIMIT, gasPerBlob = 130044 * calldataGas;
+  let excess = cap.updateFraction * Math.log(Math.max(startFee, MIN_BLOB_BASE_FEE)), base = excess, queue = 0, maxQueue = 0, m = 1;
   const H = hourBlocks.length;
-  const fee = new Float64Array(H), feeBase = new Float64Array(H), used = new Float64Array(H), full = new Float64Array(H), calldata = new Float64Array(H);
+  const fee = new Float64Array(H), feeBase = new Float64Array(H), used = new Float64Array(H), full = new Float64Array(H);
+  const calldata = new Float64Array(H), baseMult = new Float64Array(H);
+  const f = (p, p0) => (p <= p0 ? 1 : (p / p0) ** -elasticity);
   for (let h = 0, i = 0; h < H; h++) {
     const n = hourBlocks[h];
     let real = 0;
     for (let k = 0; k < n; k++) real += blobs[i + k];
     const scale = real > 0 ? ((added[h] || 0) * n) / real : 0;
-    let feeSum = 0, baseSum = 0, usedSum = 0, fullCount = 0, cdSum = 0;
+    let feeSum = 0, baseSum = 0, usedSum = 0, fullCount = 0, cdSum = 0, mSum = 0;
     for (let k = 0; k < n; k++, i++) {
-      const p = feeAt(excess, cap.updateFraction), p0 = feeAt(base, cap.updateFraction), bf = baseFee(i);
-      const extra = blobs[i] * scale + queue;
-      let want, u;
+      const p = feeAt(excess, cap.updateFraction), p0 = feeAt(base, cap.updateFraction);
+      const bf0 = baseFee(i) * baseFeeScale, bf = bf0 * m, users = gasUsed(i) * scaleGas;
+      let extra = blobs[i] * scale + queue, realBlobs = blobs[i], G = 0;
       const ceiling = calldataCeiling(calldataGas, bf);
       if (p > ceiling) {
-        // Calldata is cheaper than this block's blob fee: the extra data goes there at the calldata price, less what
-        // that price drives away.
-        u = blobs[i];
-        cdSum += (ceiling <= p0 ? extra : extra * (ceiling / p0) ** -elasticity) * 130044 * calldataGas;
-        queue = 0;
-      } else {
-        want = blobs[i] + (p <= p0 ? extra : extra * (p / p0) ** -elasticity);
-        u = Math.min(cap.max, want);
-        queue = want - u;
+        // Calldata is cheaper than this block's blob fee: the switching batchers post there, as far as the block's
+        // free gas allows; their extra data at the calldata price, less what that price drives away.
+        let room = Math.max(0, gasLimit - users / m) / gasPerBlob;
+        const real = Math.min(realBlobs * baseShare, room);
+        realBlobs -= real;
+        room -= real;
+        const want = extra * share * f(ceiling, p0), cd = Math.min(want, room);
+        G = (real + cd) * gasPerBlob;
+        extra -= want > 0 ? (extra * share * cd) / want : 0;
       }
+      const want = realBlobs + extra * f(p, p0);
+      const u = Math.min(cap.max, want);
+      queue = want - u;
       if (queue > maxQueue) maxQueue = queue;
-      feeSum += p; baseSum += p0; usedSum += u;
+      feeSum += p; baseSum += p0; usedSum += u; cdSum += G; mSum += m;
       if (u >= cap.max) fullCount++;
       excess = nextExcess(excess, u, bf, cap);
-      base = nextExcess(base, blobs[i], bf, cap);
+      base = nextExcess(base, blobs[i], bf0, cap);
+      // EIP-1559, relative to the real block: the real base fee moved by (users - T) / 8T; this one moves by the
+      // gas used with calldata and users' response.
+      m = Math.max(1, (m * (1 + (users / m + G - T) / (8 * T))) / (1 + (users - T) / (8 * T)));
     }
     fee[h] = feeSum / n;
     feeBase[h] = baseSum / n;
     used[h] = usedSum / n;
     full[h] = fullCount / n;
     calldata[h] = cdSum / n;
+    baseMult[h] = mSum / n;
   }
-  return { fee, feeBase, used, full, calldata, maxQueue, endQueue: queue };
+  return { fee, feeBase, used, full, calldata, baseMult, maxQueue, endQueue: queue };
 }
 
 // The page's block file (pipeline/build_snapshot.py): per block one byte of blobs, then per block a uint16 of the
-// base fee on a log scale from 1e6 to 1e12 wei (0.02% steps; the replay matches its float64 result).
+// base fee on a log scale from 1e6 to 1e12 wei (0.02% steps; the replay matches its float64 result), then per block
+// one byte of gas used as a share of the 60M limit, x 250.
 export const BASE_FEE_LOG = [Math.log(1e6), Math.log(1e12)];
 export function decodeBlocks(buffer, n) {
   const blobs = new Uint8Array(buffer, 0, n);
   const enc = new Uint16Array(buffer.slice(n, n + 2 * n));
   const [lo, hi] = BASE_FEE_LOG;
-  return { blobs, baseFee: (i) => Math.exp(lo + (enc[i] / 65535) * (hi - lo)) };
+  const gas = buffer.byteLength >= 4 * n ? new Uint8Array(buffer, 3 * n, n) : null;
+  return { blobs, baseFee: (i) => Math.exp(lo + (enc[i] / 65535) * (hi - lo)), gasUsed: gas ? (i) => (gas[i] / 250) * REAL_GAS_LIMIT : undefined };
 }
 
 // Wei of blob fee for `bytes` of batch data at blob price `p` (blobs are paid whole; this assumes full blobs).
@@ -243,8 +287,13 @@ export function run(chains, p, net) {
   const { rows } = chainResults(chains, p);
   const added = rows.reduce((s, r) => s + r.addedBlobsPerBlock, 0);
   const demand = net.baselineBlobsPerBlock + added;
-  const floor = floorPrice(net.baseFeeWei);
+  const baseFeeWei = net.baseFeeWei * (p.baseFeeScale ?? 1);
+  const floor = floorPrice(baseFeeWei);
   const pRef = Math.max(net.blobBaseFeeWei, floor);
-  const eq = equilibrium({ demand, target: cap.target, pRef, floor, elasticity: p.elasticity, ceiling: calldataCeiling(p.calldataGas, net.baseFeeWei) });
+  // Share of the demand from chains whose batchers switch to calldata; unlabeled submitters count as not switching.
+  const sw = rows.reduce((a, r) => a + (r.calldataSwitch ? r.baselineBlobsPerBlock + r.addedBlobsPerBlock : 0), 0);
+  const lim = CALLDATA[p.calldataGas]?.gasLimit;
+  const calldata = p.calldataGas ? { ceiling: calldataCeiling(p.calldataGas, baseFeeWei), gasPerBlob: 130044 * p.calldataGas, targetGas: lim / 2, limitGas: lim, share: sw / demand } : null;
+  const eq = equilibrium({ demand, target: cap.target, pRef, floor, elasticity: p.elasticity, calldata });
   return { cap, rows, added, demand, floor, pRef, eq };
 }

@@ -39,6 +39,7 @@ python3 pipeline/fetch_public.py              # RPC_URL=https://... to use your 
 node pipeline/blobs/txcount.mjs --samples 288
 node pipeline/blobs/analyze.mjs                # 12 batches per chain over 18 days; an hour or more
 node pipeline/blobs/feehistory.mjs             # every Ethereum block of 6 months, via Alchemy
+node pipeline/blobs/gasused.mjs                # gas used by the same blocks, via Alchemy
 node pipeline/blobs/txhistory.mjs xlayer
 python3 pipeline/build_snapshot.py
 node pipeline/blobs/replay_check.mjs           # exact and page fee replays against the real fees

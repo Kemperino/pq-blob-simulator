@@ -55,10 +55,11 @@
       <label>Demand elasticity <output id="elasticity-out"></output>
         <input type="range" id="elasticity" min="0" max="3" step="0.05"></label>
       <label>Calldata fallback when blobs cost more <select id="calldata"></select></label>
+      <label>Execution base fee, × the real one <select id="basefee"></select></label>
       <label class="agg">Proof size per batch, KB (compressed) <input type="number" id="proof" min="50" max="1100" step="1"></label>
     </div>
     <p class="hint" id="hint"></p>
-    <p class="note">Hegotá (mainnet planned for Q1 2027) ships frame transactions with native leanSPHINCS signatures, unaggregated: that is the inline mode. Aggregation (EIP-8288) is a draft with no fork assigned and no L2 plan. <b>Equilibrium</b>: the blob fee at which demand falls back to the target. <b>Elasticity</b>: how strongly rollups cut posting as the fee rises (1: a doubled fee halves the excess demand; 0: no rollup cuts posting, so without a fallback the queue grows and the fee has no ceiling). <b>Calldata fallback</b>: batchers post as calldata in blocks where that is cheaper than blobs. Glamsterdam (26 Jan 2027) makes calldata 64 gas/byte and targets 200M gas blocks. The effect on the execution base fee is not modelled. <a href="methodology.html">Methodology</a></p>
+    <p class="note">Hegotá (mainnet planned for Q1 2027) ships frame transactions with native leanSPHINCS signatures, unaggregated: that is the inline mode. Aggregation (EIP-8288) is a draft with no fork assigned and no L2 plan. <b>Equilibrium</b>: the blob fee at which demand falls back to the target. <b>Elasticity</b>: how strongly rollups cut posting as the fee rises (1: a doubled fee halves the excess demand; 0: no rollup cuts posting, so without a fallback the queue grows and the fee has no ceiling). <b>Calldata fallback</b>: batchers post as calldata in blocks where that is cheaper than blobs. Glamsterdam (26 Jan 2027) makes calldata 64 gas/byte and targets 200M gas blocks. Batch calldata raises the execution base fee by the EIP-1559 rule. <b>Execution base fee</b>: sets the calldata price and the blob fee floor; its level with 200M blocks is unknown. <a href="methodology.html">Methodology</a></p>
   </section>
 
   <figure class="panel history"><figcaption>Six months of blob demand, with and without PQ</figcaption><canvas id="c-history"></canvas>

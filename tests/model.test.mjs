@@ -88,29 +88,46 @@ test("extra PQ blobs land with real batches, and blobs over the max wait for the
   assert.ok(Math.abs(r.full[0] - 0.5) < 1e-9); // every batch block is full
 });
 
-test("with no demand response the fee has no equilibrium; a calldata ceiling caps it and moves the rest", () => {
+test("with no demand response the fee has no equilibrium; calldata caps it, and its gas raises the base fee", () => {
   const args = { demand: 28, target: 14, pRef: 1e7, floor: 0 };
   assert.equal(equilibrium({ ...args, elasticity: 0 }).price, Infinity);
-  // Elasticity 1: unbounded the fee would double to 2e7; capped at 1.5e7, 28 / 1.5 blobs still want in, 14 fit.
-  const capped = equilibrium({ ...args, elasticity: 1, ceiling: 1.5e7 });
-  assert.equal(capped.price, 1.5e7);
-  assert.ok(Math.abs(capped.toCalldata - (28 / 1.5 - 14)) < 1e-9);
-  assert.ok(Math.abs(capped.pricedOut - (28 - 28 / 1.5)) < 1e-9);
-  assert.equal(equilibrium({ ...args, elasticity: 1, ceiling: 3e7 }).price, 2e7); // under the ceiling: unchanged
-  assert.equal(equilibrium({ ...args, elasticity: 0, ceiling: 3e7 }).toCalldata, 14);
+  const g = 130044 * 64, cd = { ceiling: 1.5e7, gasPerBlob: g, targetGas: 200e6, share: 1 };
+  // Elasticity 0: all 14 blobs over the target go to calldata, 14 x 8.3M gas. Users at the 200M target give up that
+  // much, so the base fee, and with it the calldata price, settles at T / (T - G) of today's.
+  const zero = equilibrium({ ...args, elasticity: 0, calldata: cd });
+  const m = 200e6 / (200e6 - 14 * g);
+  assert.ok(Math.abs(zero.baseFeeMult / m - 1) < 1e-9);
+  assert.ok(Math.abs(zero.price / (1.5e7 * m) - 1) < 1e-9);
+  assert.equal(zero.toCalldata, 14);
+  // A 100M target cannot take 116M gas: no equilibrium.
+  assert.ok(equilibrium({ ...args, elasticity: 0, calldata: { ...cd, targetGas: 100e6 } }).overflow);
+  // Elasticity 1: without calldata the fee would double to 2e7; at the calldata price c, 28 x 1e7 / c blobs still
+  // want in, 14 fit, and the rest goes to calldata.
+  const one = equilibrium({ ...args, elasticity: 1, calldata: cd });
+  const c = 1.5e7 * one.baseFeeMult;
+  assert.ok(one.baseFeeMult > 1 && Math.abs(one.price / c - 1) < 1e-9);
+  assert.ok(Math.abs(one.toCalldata - ((28 * 1e7) / c - 14)) < 1e-6);
+  assert.equal(equilibrium({ ...args, elasticity: 1, calldata: { ...cd, ceiling: 3e7 } }).price, 2e7); // under the ceiling
+  // Chains that do not switch keep their demand on blobs: with none switching, nothing moves.
+  assert.equal(equilibrium({ ...args, elasticity: 1, calldata: { ...cd, share: 0 } }).price, 2e7);
 });
 
-test("the replay sends extra data to calldata once blobs cost more, instead of queueing it", () => {
-  const cap = CAPACITY.bpo2, ceiling = 2e8;
-  const bf = (ceiling * 131072) / (40 * 130044); // a base fee that puts the 40 gas/byte ceiling at 2e8
-  assert.ok(Math.abs(calldataCeiling(40, bf) / ceiling - 1) < 1e-12);
-  // 14 real blobs per block and 14 more added: 7 per block over the max.
-  const args = { blobs: new Uint8Array(1200).fill(14), baseFee: () => bf, hourBlocks: [300, 300, 300, 300], added: [14, 14, 14, 14], cap, elasticity: 0, startFee: 1e8 };
-  const none = replayBlocks(args);
+test("the replay moves switching batchers to calldata up to the free gas, and calldata gas raises the base fee", () => {
+  const cap = CAPACITY.bpo2, calldataGas = 64, gasLimit = 200e6;
+  const bf = (2e8 * 131072) / (64 * 130044); // a base fee that puts the calldata price at 2e8
+  assert.ok(Math.abs(calldataCeiling(64, bf) / 2e8 - 1) < 1e-12);
+  // 14 real blobs per block and 14 more added: 7 per block over the max. L1 users at the target.
+  const args = { blobs: new Uint8Array(1200).fill(14), baseFee: () => bf, gasUsed: () => 30e6, hourBlocks: [300, 300, 300, 300], added: [14, 14, 14, 14], cap, elasticity: 0, startFee: 1e8 };
+  const none = replayBlocks({ ...args, l1: { calldataGas: 0 } });
   assert.ok(Math.abs(none.endQueue - 7 * 1200) < 1e-6);
-  const cd = replayBlocks({ ...args, calldataGas: 40 });
-  // The fee overshoots the ceiling by at most one full block's step, and nothing waits.
-  assert.ok(Math.max(...cd.fee) < ceiling * Math.exp((7 * 131072) / cap.updateFraction));
-  assert.ok(cd.endQueue < 21);
-  assert.ok(cd.calldata[3] > 0);
+  const cd = replayBlocks({ ...args, l1: { calldataGas, gasLimit, share: 1 } });
+  assert.ok(cd.endQueue < 21); // nothing piles up
+  assert.ok(cd.calldata[3] > 0 && cd.calldata[3] <= gasLimit);
+  // Calldata above the 100M target lifts the base fee, so the calldata price, and the blob fee with it, rise.
+  assert.ok(cd.baseMult[3] > cd.baseMult[0] && cd.baseMult[0] >= 1);
+  assert.ok(cd.fee[3] > cd.fee[0]);
+  // Chains that do not switch keep queueing.
+  const off = replayBlocks({ ...args, l1: { calldataGas, gasLimit, share: 0 } });
+  assert.deepEqual([...off.calldata], [0, 0, 0, 0]);
+  assert.ok(Math.abs(off.endQueue - 7 * 1200) < 1e-6);
 });

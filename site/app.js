@@ -1,4 +1,4 @@
-import { DEFAULTS, SCHEMES, CAPACITY, CALLDATA, L1_GAS_USED, run, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
+import { DEFAULTS, SCHEMES, CAPACITY, CALLDATA, BASE_FEE_SCALES, run, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 // The same script serves the simulator and the methodology page; the methodology page shows the default scenario.
@@ -62,6 +62,7 @@ function chainInputs(share = null, mode = null, chains = winChains) {
       ...c,
       pqShare: share ?? o.pqShare ?? state.share,
       mode: mode ?? o.mode ?? state.mode,
+      calldataSwitch: o.calldataSwitch ?? !!c.calldataSwitch,
     };
   });
 }
@@ -108,9 +109,9 @@ function render() {
   $("kpis").innerHTML = [
     kpi("Blob demand", `${fmt(demand)} <small>blobs/block</small>`, `${state.windowDays}-day avg ${fmt(net.baselineBlobsPerBlock)} · target ${cap.target} · max ${cap.max}`, demand > cap.target ? "warn" : "ok"),
     kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} signed tx/s on chains posting blobs`),
-    kpi("Blob fee at equilibrium", mult(ratio), eq.capped ? `${wei(pRef)} today → ${wei(eq.price)}, capped where calldata is cheaper` : isFinite(eq.price) ? `${wei(pRef)} today → ${wei(eq.price)}` : "no equilibrium: no demand leaves, so the fee keeps rising", ratio > 1.05 ? "warn" : ""),
+    kpi("Blob fee at equilibrium", mult(ratio), eq.overflow ? "no equilibrium: the calldata would need more gas than blocks have" : !isFinite(eq.price) ? "no equilibrium: chains that do not switch to calldata still exceed the target" : eq.capped ? `${wei(pRef)} today → ${wei(eq.price)}, set by calldata at ${fmt(eq.baseFeeMult, 2)}× today's base fee` : isFinite(eq.price) ? `${wei(pRef)} today → ${wei(eq.price)}` : "no equilibrium: no demand leaves, so the fee keeps rising", ratio > 1.05 ? "warn" : ""),
     toCalldata
-      ? kpi("Demand off blobs", `${fmt((pricedOut + toCalldata) * 100, 0)}%`, `${fmt(toCalldata * 100, 0)}% to calldata (${fmt((eq.toCalldata * 130044 * state.calldataGas) / 1e6, 0)}M gas/block of a ${CALLDATA[state.calldataGas].gasLimit / 1e6}M block) · ${fmt(pricedOut * 100, 0)}% priced out`)
+      ? kpi("Demand off blobs", isFinite(toCalldata) ? `${fmt((pricedOut + toCalldata) * 100, 0)}%` : "–", isFinite(toCalldata) ? `${fmt(toCalldata * 100, 0)}% to calldata (${fmt((eq.toCalldata * 130044 * state.calldataGas) / 1e6, 0)}M gas/block of a ${CALLDATA[state.calldataGas].gasLimit / 1e6}M block) · ${fmt(pricedOut * 100, 0)}% ${state.elasticity > 0 ? "priced out" : "never fits"}` : "more than calldata can carry")
       : kpi("Demand priced out", `${fmt(pricedOut * 100, 0)}%`, !pricedOut ? "fits under the target" : state.elasticity > 0 ? `${fmt(demand - cap.target)} blobs/block over target` : `${fmt(demand - cap.target)} blobs/block over target never fit: the backlog grows`),
     kpi("Blob fee per PQ tx", money(usd(blobFeeWei(ecdsaBytes + pqDelta, eq.price, 130044))), `at equilibrium · an ECDSA tx pays ${money(usd(blobFeeWei(ecdsaBytes, pRef, 130044)))} today`),
   ].join("");
@@ -162,7 +163,7 @@ function renderMethod(r, ecdsaBytes) {
 }
 
 function renderTable(r) {
-  const head = `<tr><th>Chain</th><th>Stack</th><th>Blobs/day</th><th>Blobs/block</th><th>Signed tx/day</th><th title="Cross-check: growthepie transactions per day, 7 days">growthepie</th><th title="Blob bytes per signed transaction today">B/tx</th><th title="Share of a decoded batch's transactions whose sender already sent one in it">Repeat</th><th>PQ share</th><th>Mode</th><th>PQ tx/s</th><th title="Compressed bytes a PQ transaction adds, with its user operations and, under aggregation, its share of the chain's proofs">B per PQ tx</th><th>Added blobs/block</th></tr>`;
+  const head = `<tr><th>Chain</th><th>Stack</th><th>Blobs/day</th><th>Blobs/block</th><th>Signed tx/day</th><th title="Cross-check: growthepie transactions per day, 7 days">growthepie</th><th title="Blob bytes per signed transaction today">B/tx</th><th title="Share of a decoded batch's transactions whose sender already sent one in it">Repeat</th><th>PQ share</th><th>Mode</th><th title="Whether the chain's batcher posts calldata when blobs cost more (data: calldata batches since blobs launched)">Calldata fallback</th><th>PQ tx/s</th><th title="Compressed bytes a PQ transaction adds, with its user operations and, under aggregation, its share of the chain's proofs">B per PQ tx</th><th>Added blobs/block</th></tr>`;
   const rows = r.rows.map((c) => {
     const o = state.overrides[c.key] || {};
     const inactive = !c.blobsPerDay || c.stateDiffs || !c.signedTxPerDay;
@@ -179,9 +180,10 @@ function renderTable(r) {
         <option value="aggregated" ${o.mode === "aggregated" ? "selected" : ""}>aggregated</option>
 </select>
         ${inactive ? "" : `<span class="src">${c.mode}</span>`}</td>
+      <td><input type="checkbox" data-key="${c.key}" data-f="calldataSwitch" ${c.calldataSwitch ? "checked" : ""} ${inactive ? "disabled" : ""}>${c.calldataEvidence ? `<div class="src">${c.calldataEvidence}</div>` : ""}</td>
       <td>${fmt(c.pqTxPerDay / 86400, 1)}</td><td>${inactive ? "–" : int(c.bytesPerPqTx)}</td><td>${fmt(c.addedBlobsPerBlock, 2)}</td></tr>`;
   });
-  rows.push(`<tr class="inactive"><td>Other submitters<div class="src">unlabeled, no PQ added</div></td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="9"></td></tr>`);
+  rows.push(`<tr class="inactive"><td>Other submitters<div class="src">unlabeled, no PQ added</div></td><td>unchanged</td><td>${int(net.otherBlobsPerDay)}</td><td>${fmt(net.otherBlobsPerDay / 7200, 2)}</td><td colspan="10"></td></tr>`);
   $("chains").innerHTML = head + rows.join("");
 }
 
@@ -291,24 +293,29 @@ function renderFeeReplay(addedPerDay) {
     return d >= 0 && d < addedPerDay.length ? (addedPerDay[d] * (x.blobs / x.blocks)) / dayMean[d] : 0;
   });
   if (!blockData) return;
-  const r = replayBlocks({ ...blockData, hourBlocks: H.blocks, added, cap, elasticity: state.elasticity, startFee: H.firstFee ?? H.fee[0], calldataGas: state.calldataGas });
+  // Share of the PQ data from chains whose batchers switch to calldata.
+  const rows = scenario().rows, addSum = rows.reduce((a, x) => a + x.addedBlobsPerBlock, 0);
+  const share = addSum ? rows.reduce((a, x) => a + (x.calldataSwitch ? x.addedBlobsPerBlock : 0), 0) / addSum : 0;
+  // Share of the real blobs from switching chains (unlabeled submitters do not switch).
+  const baseShare = rows.reduce((a, x) => a + (x.calldataSwitch ? x.baselineBlobsPerBlock : 0), 0) / net.baselineBlobsPerBlock;
+  const lim = CALLDATA[state.calldataGas].gasLimit;
+  const r = replayBlocks({ ...blockData, hourBlocks: H.blocks, added, cap, elasticity: state.elasticity, startFee: H.firstFee ?? H.fee[0],
+    l1: { calldataGas: state.calldataGas, gasLimit: lim, baseFeeScale: state.baseFeeScale, share, baseShare } });
   let fullReal = 0;
   for (let i = 0; i < H.blockCount; i++) if (blockData.blobs[i] >= cap.max) fullReal++;
   const q = (arr, p) => { const a = Float64Array.from(arr).sort(); return a[Math.floor(p * (a.length - 1))]; };
-  const atFloor = (fees) => fees.filter((f, i) => f < 1.1 * (H.baseFee[i] / 16)).length / fees.length;
-  const g = (w) => (!isFinite(w) || w > 1e30 ? "unbounded" : w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
+  const atFloor = (fees) => fees.filter((f, i) => f < 1.1 * ((H.baseFee[i] * state.baseFeeScale) / 16)).length / fees.length;
+  const g = (w) => (!isFinite(w) || w > 1e15 ? "unbounded" : w >= 1e9 ? fmt(w / 1e9, 2) + " gwei" : fmt(w / 1e6, 1) + "M wei");
   // Calldata gas per block, as a share of the 30M gas target of a 60M gas block.
   const cdHours = [...r.calldata].filter((x) => x > 0).length;
   const cdMean = r.calldata.reduce((a, x, i) => a + x * H.blocks[i], 0) / H.blockCount;
-  // Room for batch calldata if L1 use stays at today's gas: under the target (half the limit) and under the limit.
-  const lim = CALLDATA[state.calldataGas].gasLimit ?? 0, room = lim / 2 - L1_GAS_USED, peak = Math.max(...r.calldata);
-  const cdFit = `With ${lim / 1e6}M gas blocks and L1 use at today's ${fmt(L1_GAS_USED / 1e6, 1)}M gas, ${room > 0 ? fmt(room / 1e6, 0) + "M gas is" : "no gas is"} free under the ${lim / 2e6}M target and ${fmt((lim - L1_GAS_USED) / 1e6, 0)}M under the limit: ` +
-    (cdMean > lim - L1_GAS_USED ? "<b>calldata cannot carry this</b>, even in full blocks."
-      : cdMean > room ? "<b>calldata carries this only in blocks above the target</b>, so the execution base fee keeps rising, which is not modelled."
-      : peak > lim - L1_GAS_USED ? "the average fits under the target, but <b>the busiest hours do not fit even in full blocks</b>." : "it fits, though it raises the execution base fee, which is not modelled.");
+  const mMed = q(r.baseMult, 0.5), mP99 = q(r.baseMult, 0.99);
+  const x = (v) => (v > 1e4 ? "<b>without bound</b>" : fmt(v, v < 10 ? 2 : 0) + "×");
+  const cdFit = `That is ${fmt((100 * cdMean) / lim, 0)}% of a ${int(lim / 1e6)}M gas block. L1 users give up that space as the execution base fee rises: its median is ${x(mMed)} the real one and its 99th percentile ${x(mP99)}, which raises the calldata price and the blob fee floor with it.`;
   const cdNote = state.calldataGas
-    ? cdHours
-      ? `Calldata used in ${fmt((100 * cdHours) / r.calldata.length, 1)}% of hours: ${fmt(cdMean / 1e6, 1)}M gas per block on average, ${fmt(Math.max(...r.calldata) / 1e6, 0)}M in the busiest hour. ${cdFit} `
+    ? !share ? "No chain in this scenario switches to calldata. "
+    : cdHours
+      ? `Chains that switch to calldata post ${fmt(share * 100, 0)}% of the PQ data and ${fmt(baseShare * 100, 0)}% of today's blobs. Calldata used in ${fmt((100 * cdHours) / r.calldata.length, 1)}% of hours: ${fmt(cdMean / 1e6, 1)}M gas per block on average, ${fmt(Math.max(...r.calldata) / 1e6, 0)}M in the busiest hour. ${cdFit} `
       : "Blobs stayed cheaper than calldata in every block. "
     : "";
   const backlog = r.endQueue > 7200 ? `The queue of unposted blobs ends at ${int(r.endQueue)} blobs (${fmt(r.endQueue / 7200, 1)} days of full blocks at the max), so this demand does not fit. ` : r.maxQueue > 50 ? `At worst ${int(r.maxQueue)} blobs waited in the queue. ` : "";
@@ -318,13 +325,13 @@ function renderFeeReplay(addedPerDay) {
     `Replay of ${int(H.blockCount)} real blocks at elasticity ${fmt(state.elasticity, 2)}; extra blobs arrive with each block's real batches and overflow waits for the next block.`;
   const t0 = H.start * 1000;
   // Plot every 6th hour to keep the chart light.
-  const pts = (arr) => Array.from({ length: Math.ceil(arr.length / 6) }, (_, k) => ({ x: t0 + k * 6 * 3600000, y: arr[k * 6] < 1e30 ? arr[k * 6] / 1e9 : null }));
+  const pts = (arr) => Array.from({ length: Math.ceil(arr.length / 6) }, (_, k) => ({ x: t0 + k * 6 * 3600000, y: arr[k * 6] < 1e15 ? arr[k * 6] / 1e9 : null }));
   chart("c-replay", {
     type: "line",
     data: { datasets: [
       line("Blob fee, actual", pts(H.fee), COLORS[1], { borderWidth: 1 }),
       line("Blob fee with PQ in this scenario", pts([...r.fee]), COLORS[3], { borderWidth: 1 }),
-      line("EIP-7918 floor", pts(H.baseFee.map((b) => b / 16)), "#94a3b8", { borderDash: [4, 3], borderWidth: 1 }),
+      line("EIP-7918 floor", pts(H.baseFee.map((b) => (b * state.baseFeeScale) / 16)), "#94a3b8", { borderDash: [4, 3], borderWidth: 1 }),
     ] },
     options: { animation: false, maintainAspectRatio: false,
       scales: { x: { type: "linear", min: t0, max: t0 + H.fee.length * 3600000, ticks: { callback: (v) => new Date(v).toISOString().slice(5, 10), maxTicksLimit: 12 } },
@@ -339,6 +346,8 @@ function bind() {
   for (const [k, v] of Object.entries(CAPACITY)) $("capacity").add(new Option(v.label, k));
   for (const [k, v] of Object.entries(CALLDATA)) $("calldata").add(new Option(v.label, k));
   $("calldata").value = state.calldataGas;
+  for (const [k, v] of Object.entries(BASE_FEE_SCALES)) $("basefee").add(new Option(v, k));
+  $("basefee").value = state.baseFeeScale;
   $("window").value = state.windowDays;
   $("scheme").value = state.scheme;
   $("capacity").value = state.capacity;
@@ -354,12 +363,14 @@ function bind() {
   on("capacity", (t) => (state.capacity = t.value), "change");
   on("elasticity", (t) => (state.elasticity = +t.value));
   on("calldata", (t) => (state.calldataGas = +t.value), "change");
+  on("basefee", (t) => (state.baseFeeScale = +t.value), "change");
   on("proof", (t) => (state.proofBytes = t.value * 1000));
   $("chains").addEventListener("change", (e) => {
     const { key, f } = e.target.dataset;
     if (!key) return;
     const o = (state.overrides[key] ||= {});
     if (f === "pqShare") o.pqShare = e.target.value / 100;
+    else if (f === "calldataSwitch") o.calldataSwitch = e.target.checked;
     else o.mode = e.target.value || undefined;
     render();
   });

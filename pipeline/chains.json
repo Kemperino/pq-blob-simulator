@@ -9,7 +9,9 @@
       "blobscan": "base",
       "dune": "base",
       "usableBytesPerBlob": 130044,
-      "batchFormat": "OP v0, whole txs"
+      "batchFormat": "OP v0, whole txs",
+      "calldataSwitch": false,
+      "calldataEvidence": "waits out spikes: almost no batches while calldata was cheaper"
     },
     {
       "key": "robinhood",
@@ -19,7 +21,9 @@
       "blobscan": "robinhood",
       "dune": "robinhood",
       "usableBytesPerBlob": 130048,
-      "batchFormat": "Nitro, whole txs"
+      "batchFormat": "Nitro, whole txs",
+      "calldataSwitch": false,
+      "calldataEvidence": "no calldata batches since launch"
     },
     {
       "key": "arbitrum",
@@ -29,7 +33,9 @@
       "blobscan": "arbitrum",
       "dune": "arbitrum",
       "usableBytesPerBlob": 130048,
-      "batchFormat": "Nitro, whole txs"
+      "batchFormat": "Nitro, whole txs",
+      "calldataSwitch": true,
+      "calldataEvidence": "80% of 13,523 calldata batches went out when calldata was cheaper"
     },
     {
       "key": "optimism",
@@ -39,7 +45,9 @@
       "blobscan": "optimism",
       "dune": "optimism",
       "usableBytesPerBlob": 130044,
-      "batchFormat": "OP span batch"
+      "batchFormat": "OP span batch",
+      "calldataSwitch": true,
+      "calldataEvidence": "switched in spikes: no blob batch while calldata was cheaper"
     },
     {
       "key": "worldchain",
@@ -49,7 +57,9 @@
       "blobscan": "world",
       "dune": "worldchain",
       "usableBytesPerBlob": 130044,
-      "batchFormat": "OP span batch"
+      "batchFormat": "OP span batch",
+      "calldataSwitch": true,
+      "calldataEvidence": "all 168 calldata batches went out when calldata was cheaper"
     },
     {
       "key": "ink",
@@ -59,7 +69,9 @@
       "blobscan": "ink",
       "dune": "ink",
       "usableBytesPerBlob": 130044,
-      "batchFormat": "OP span batch"
+      "batchFormat": "OP span batch",
+      "calldataSwitch": false,
+      "calldataEvidence": "no calldata batches since launch"
     },
     {
       "key": "unichain",
@@ -69,7 +81,9 @@
       "blobscan": "unichain",
       "dune": "unichain",
       "usableBytesPerBlob": 130044,
-      "batchFormat": "OP span batch"
+      "batchFormat": "OP span batch",
+      "calldataSwitch": true,
+      "calldataEvidence": "all 221 calldata batches went out when calldata was cheaper"
     },
     {
       "key": "xlayer",
@@ -80,7 +94,9 @@
       "dune": "xlayer",
       "usableBytesPerBlob": 130044,
       "batchFormat": "OP span batch",
-      "txSource": "X Layer RPC (Alchemy), 576 blocks per day"
+      "txSource": "X Layer RPC (Alchemy), 576 blocks per day",
+      "calldataSwitch": false,
+      "calldataEvidence": "2 calldata batches since launch"
     },
     {
       "key": "soneium",

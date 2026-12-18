@@ -72,15 +72,17 @@ def batch_measurement(key):
 
 def write_block_file(path, n):
     """site/data/blocks.bin.gz: the first n blocks of data/raw/blocks.bin (the full hours) as one byte of blobs
-    per block, then a uint16 per block of the base fee on a log scale from 1e6 to 1e12 wei (decodeBlocks in
-    site/model.js)."""
+    per block, then a uint16 per block of the base fee on a log scale from 1e6 to 1e12 wei, then a byte per block
+    of gas used / gas limit x 250 from data/raw/gasused.bin (decodeBlocks in site/model.js)."""
     import gzip, math, struct
     raw = open(path, "rb").read()
     lo, hi = math.log(1e6), math.log(1e12)
     blobs = bytes(raw[i * 17] for i in range(n))
     enc = struct.pack(f"<{n}H", *(round((math.log(max(struct.unpack_from("<d", raw, i * 17 + 9)[0], 1e6)) - lo) / (hi - lo) * 65535) for i in range(n)))
     out = os.path.join(ROOT, "site", "data", "blocks.bin.gz")
-    open(out, "wb").write(gzip.compress(blobs + enc, 9, mtime=0))
+    gas = open(os.path.join(RAW, "gasused.bin"), "rb").read()[:n]
+    assert len(gas) == n, "data/raw/gasused.bin does not cover the blocks: run pipeline/blobs/gasused.mjs"
+    open(out, "wb").write(gzip.compress(blobs + enc + gas, 9, mtime=0))
 
 
 def main():
@@ -139,6 +141,10 @@ def main():
         row = {k: c[k] for k in ("key", "name", "stack", "usableBytesPerBlob")}
         row["batchFormat"] = c.get("batchFormat")
         row["stateDiffs"] = bool(c.get("stateDiffs"))
+        # Whether the batcher switches to calldata when blobs cost more, from calldata batches posted since blobs
+        # launched (Dune query 9328968, data/raw/dune/calldata_batches.csv).
+        row["calldataSwitch"] = bool(c.get("calldataSwitch"))
+        row["calldataEvidence"] = c.get("calldataEvidence")
         src = {}
         if c["key"] in dune_blob_counts:
             row["blobsPerDay"], src["blobs"] = dune_blob_counts[c["key"]], f"Dune, {WINDOW_DAYS} d"

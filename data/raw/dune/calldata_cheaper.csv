@@ -1,0 +1,12 @@
+# Dune query 9329038 (pipeline/dune/queries/06_calldata_cheaper.sql), fetched 2026-12-18
+chain,is_blob,txs,share_calldata_cheaper,median_ratio
+arbitrum,false,13523,0.800,1.38
+arbitrum,true,312256,0.000,8.70e-10
+base,false,11,0.000,1.05e-12
+base,true,569088,0.000,3.37e-8
+optimism,false,12816,0.100,1.32e-11
+optimism,true,105659,0.000,3.33e-11
+unichain,false,221,1.000,4.38
+unichain,true,22933,0.000,0.000391
+worldchain,false,168,1.000,6.75
+worldchain,true,228134,0.000,0.000244
