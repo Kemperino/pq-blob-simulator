@@ -37,8 +37,8 @@ export const DEFAULTS = {
   // EIP-8288 OP Stack proof of concept measured it.
   proofBytes: 322000,
   elasticity: 1,
-  // Calldata fallback: gas per calldata byte a batcher pays instead of blobs, or 0 for none.
-  calldataGas: 0,
+  // Calldata fallback: gas per calldata byte a batcher pays instead of blobs, or 0 for none. The default is Glamsterdam.
+  calldataGas: 64,
 };
 
 // The EIP-7623 floor (live since Pectra) charges 40 gas per nonzero calldata byte; compressed batches are nearly all
