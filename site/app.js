@@ -1,4 +1,4 @@
-import { DEFAULTS, SCHEMES, CAPACITY, CALLDATA, run, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
+import { DEFAULTS, SCHEMES, CAPACITY, CALLDATA, L1_GAS_USED, run, blobFeeWei, proofBytesPerDay, replayBlocks, decodeBlocks } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 // The same script serves the simulator and the methodology page; the methodology page shows the default scenario.
@@ -110,7 +110,7 @@ function render() {
     kpi("PQ transactions", `${fmt(pqTxS)}/s`, `of ${fmt(userTxS)} signed tx/s on chains posting blobs`),
     kpi("Blob fee at equilibrium", mult(ratio), eq.capped ? `${wei(pRef)} today → ${wei(eq.price)}, capped where calldata is cheaper` : isFinite(eq.price) ? `${wei(pRef)} today → ${wei(eq.price)}` : "no equilibrium: no demand leaves, so the fee keeps rising", ratio > 1.05 ? "warn" : ""),
     toCalldata
-      ? kpi("Demand off blobs", `${fmt((pricedOut + toCalldata) * 100, 0)}%`, `${fmt(toCalldata * 100, 0)}% to calldata (${fmt((eq.toCalldata * 130044 * state.calldataGas) / 1e6, 0)}M gas/block of a 60M block) · ${fmt(pricedOut * 100, 0)}% priced out`)
+      ? kpi("Demand off blobs", `${fmt((pricedOut + toCalldata) * 100, 0)}%`, `${fmt(toCalldata * 100, 0)}% to calldata (${fmt((eq.toCalldata * 130044 * state.calldataGas) / 1e6, 0)}M gas/block of a ${CALLDATA[state.calldataGas].gasLimit / 1e6}M block) · ${fmt(pricedOut * 100, 0)}% priced out`)
       : kpi("Demand priced out", `${fmt(pricedOut * 100, 0)}%`, !pricedOut ? "fits under the target" : state.elasticity > 0 ? `${fmt(demand - cap.target)} blobs/block over target` : `${fmt(demand - cap.target)} blobs/block over target never fit: the backlog grows`),
     kpi("Blob fee per PQ tx", money(usd(blobFeeWei(ecdsaBytes + pqDelta, eq.price, 130044))), `at equilibrium · an ECDSA tx pays ${money(usd(blobFeeWei(ecdsaBytes, pRef, 130044)))} today`),
   ].join("");
@@ -300,9 +300,15 @@ function renderFeeReplay(addedPerDay) {
   // Calldata gas per block, as a share of the 30M gas target of a 60M gas block.
   const cdHours = [...r.calldata].filter((x) => x > 0).length;
   const cdMean = r.calldata.reduce((a, x, i) => a + x * H.blocks[i], 0) / H.blockCount;
+  // Room for batch calldata if L1 use stays at today's gas: under the target (half the limit) and under the limit.
+  const lim = CALLDATA[state.calldataGas].gasLimit ?? 0, room = lim / 2 - L1_GAS_USED, peak = Math.max(...r.calldata);
+  const cdFit = `With ${lim / 1e6}M gas blocks and L1 use at today's ${fmt(L1_GAS_USED / 1e6, 1)}M gas, ${room > 0 ? fmt(room / 1e6, 0) + "M gas is" : "no gas is"} free under the ${lim / 2e6}M target and ${fmt((lim - L1_GAS_USED) / 1e6, 0)}M under the limit: ` +
+    (cdMean > lim - L1_GAS_USED ? "<b>calldata cannot carry this</b>, even in full blocks."
+      : cdMean > room ? "<b>calldata carries this only in blocks above the target</b>, so the execution base fee keeps rising, which is not modelled."
+      : peak > lim - L1_GAS_USED ? "the average fits under the target, but <b>the busiest hours do not fit even in full blocks</b>." : "it fits, though it raises the execution base fee, which is not modelled.");
   const cdNote = state.calldataGas
     ? cdHours
-      ? `Calldata used in ${fmt((100 * cdHours) / r.calldata.length, 1)}% of hours: ${fmt(cdMean / 1e6, 1)}M gas per block on average, ${fmt(Math.max(...r.calldata) / 1e6, 0)}M in the busiest hour. Blocks hold 60M gas and L1 activity already fills about half, the 30M target, so ${cdMean > 30e6 ? "<b>calldata cannot carry this</b>: it needs more than the free space." : "this calldata would raise the execution base fee, which is not modelled."} `
+      ? `Calldata used in ${fmt((100 * cdHours) / r.calldata.length, 1)}% of hours: ${fmt(cdMean / 1e6, 1)}M gas per block on average, ${fmt(Math.max(...r.calldata) / 1e6, 0)}M in the busiest hour. ${cdFit} `
       : "Blobs stayed cheaper than calldata in every block. "
     : "";
   const backlog = r.endQueue > 7200 ? `The queue of unposted blobs ends at ${int(r.endQueue)} blobs (${fmt(r.endQueue / 7200, 1)} days of full blocks at the max), so this demand does not fit. ` : r.maxQueue > 50 ? `At worst ${int(r.maxQueue)} blobs waited in the queue. ` : "";
@@ -331,7 +337,7 @@ function renderFeeReplay(addedPerDay) {
 function bind() {
   for (const [k, v] of Object.entries(SCHEMES)) $("scheme").add(new Option(`${v.label}: ${v.sigBytes.toLocaleString()} B`, k));
   for (const [k, v] of Object.entries(CAPACITY)) $("capacity").add(new Option(v.label, k));
-  for (const [k, v] of Object.entries(CALLDATA)) $("calldata").add(new Option(v, k));
+  for (const [k, v] of Object.entries(CALLDATA)) $("calldata").add(new Option(v.label, k));
   $("calldata").value = state.calldataGas;
   $("window").value = state.windowDays;
   $("scheme").value = state.scheme;

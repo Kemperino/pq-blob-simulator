@@ -42,12 +42,16 @@ export const DEFAULTS = {
 };
 
 // The EIP-7623 floor (live since Pectra) charges 40 gas per nonzero calldata byte; compressed batches are nearly all
-// nonzero bytes. EIP-7976 (Last Call) raises it to 64 gas for every byte.
+// nonzero bytes. Glamsterdam (mainnet 26 Jan 2027) ships EIP-7976, 64 gas for every byte, and its mainnet
+// configuration sets 200M gas as the clients' default gas limit target (EIP-8261; validators can still choose).
+// gasLimit: the block gas limit that comes with each price.
 export const CALLDATA = {
-  0: "Off: data waits for blob space",
-  40: "On, 40 gas/byte (EIP-7623, live)",
-  64: "On, 64 gas/byte (EIP-7976, proposed)",
+  0: { label: "Off: data waits for blobs" },
+  40: { label: "40 gas/byte, 60M blocks (today)", gasLimit: 60e6 },
+  64: { label: "64 gas/byte, 200M blocks (Glamsterdam)", gasLimit: 200e6 },
 };
+// Mean gas used per mainnet block, 1,024 blocks to 18 Dec 2026 (51% of 60M). The fit check assumes L1 use stays there.
+export const L1_GAS_USED = 30.7e6;
 
 // The blob fee (wei per blob gas) above which a batch byte is cheaper as calldata. A blob carries 131,072 gas and
 // 130,044 usable bytes; calldata costs calldataGas x base fee per byte. Priority fees are left out.
